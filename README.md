@@ -45,7 +45,8 @@ Open http://localhost:5173. In development Vite forwards every `/api` request to
 (see `vite.config.js`), so there is no CORS setup and nothing to configure.
 
 Log in with the bootstrap admin from the backend's `local-secrets.properties`. Students are
-created from **Students → Register student**.
+created from **Students → Register student**. Anyone can log in, or reset their password, with either their
+email or their mobile number.
 
 ### Environment
 

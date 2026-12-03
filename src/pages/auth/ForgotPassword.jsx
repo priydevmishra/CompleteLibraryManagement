@@ -10,8 +10,8 @@ import { isStrongEnough } from '../../utils/password'
 
 export default function ForgotPassword() {
   const navigate = useNavigate()
-  const [step, setStep] = useState('email') // email -> reset
-  const [email, setEmail] = useState('')
+  const [step, setStep] = useState('who') // who -> reset
+  const [loginId, setLoginId] = useState('') // email or mobile number
   const [otp, setOtp] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -25,7 +25,7 @@ export default function ForgotPassword() {
     setError('')
     setLoading(true)
     try {
-      const res = await authApi.forgotPassword(email.trim())
+      const res = await authApi.forgotPassword(loginId.trim())
       setInfo(res.message)
       setResendIn(res.resendAfterSeconds ?? 30)
       setStep('reset')
@@ -45,20 +45,20 @@ export default function ForgotPassword() {
     }
     setLoading(true)
     try {
-      await authApi.resetPassword(email.trim(), otp.trim(), password)
+      await authApi.resetPassword(loginId.trim(), otp.trim(), password)
       navigate('/login', { replace: true, state: { passwordReset: true } })
     } catch (err) {
       setError(err.message)
       // too many wrong codes: the backend cancelled this reset, start again
       if (err.status === 429) {
-        setStep('email')
+        setStep('who')
         setOtp('')
       }
       setLoading(false)
     }
   }
 
-  if (step === 'email') {
+  if (step === 'who') {
     return (
       <AuthLayout
         title="Reset your password"
@@ -66,7 +66,16 @@ export default function ForgotPassword() {
         footer={<Link to="/login" className="hover:text-stone-900 hover:underline">Back to log in</Link>}
       >
         <form onSubmit={sendCode} className="space-y-4">
-          <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+          <Input
+            label="Email or mobile number"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={loginId}
+            onChange={(e) => setLoginId(e.target.value)}
+            required
+            autoFocus
+          />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <Button type="submit" className="w-full" loading={loading}>
             Send code
@@ -81,8 +90,8 @@ export default function ForgotPassword() {
       title="Enter the code"
       subtitle={info}
       footer={
-        <button onClick={() => setStep('email')} className="hover:text-stone-900 hover:underline">
-          Use a different email
+        <button onClick={() => setStep('who')} className="hover:text-stone-900 hover:underline">
+          Use a different email or number
         </button>
       }
     >

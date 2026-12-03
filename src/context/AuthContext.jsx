@@ -68,8 +68,8 @@ export function AuthProvider({ children }) {
   }, [clear, navigate])
 
   const login = useCallback(
-    async (email, password) => {
-      const res = await authApi.login(email, password)
+    async (loginId, password) => {
+      const res = await authApi.login(loginId, password)
       tokenStore.set(res.jwtToken)
       const next = {
         email: res.email,

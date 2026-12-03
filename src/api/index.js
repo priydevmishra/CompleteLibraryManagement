@@ -1,11 +1,12 @@
 import { request, jsonPart } from './client'
 
 export const authApi = {
-  login: (email, password) => request('/api/v1/auth/login', { method: 'POST', body: { email, password } }),
+  // `login` is an email or a mobile number; the backend works out which
+  login: (login, password) => request('/api/v1/auth/login', { method: 'POST', body: { login, password } }),
   logout: () => request('/api/v1/auth/logout', { method: 'POST' }),
-  forgotPassword: (email) => request('/api/v1/auth/password/forgot', { method: 'POST', body: { email } }),
-  resetPassword: (email, otp, newPassword) =>
-    request('/api/v1/auth/password/reset', { method: 'POST', body: { email, otp, newPassword } }),
+  forgotPassword: (login) => request('/api/v1/auth/password/forgot', { method: 'POST', body: { login } }),
+  resetPassword: (login, otp, newPassword) =>
+    request('/api/v1/auth/password/reset', { method: 'POST', body: { login, otp, newPassword } }),
 }
 
 export const meApi = {

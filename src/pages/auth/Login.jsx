@@ -12,7 +12,7 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [form, setForm] = useState({ email: '', password: '' })
+  const [form, setForm] = useState({ login: '', password: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -30,7 +30,7 @@ export default function Login() {
     setError('')
     setSubmitting(true)
     try {
-      const session = await login(form.email.trim(), form.password)
+      const session = await login(form.login.trim(), form.password)
       const from = location.state?.from
       // only send the user back to where they were if it belongs to their role
       const target = homeFor(session)
@@ -45,18 +45,20 @@ export default function Login() {
   return (
     <AuthLayout
       title="Log in"
-      subtitle="Use the email your library registered you with."
+      subtitle="Use your email or the mobile number you gave at the library."
       footer={<>New here? Accounts are created at the library counter.</>}
     >
       {notice && <p className="mb-4 rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-600">{notice}</p>}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="Email"
-          name="email"
-          type="email"
+          label="Email or mobile number"
+          name="login"
+          type="text"
           autoComplete="username"
-          value={form.email}
+          autoCapitalize="none"
+          spellCheck={false}
+          value={form.login}
           onChange={handleChange}
           required
           autoFocus
