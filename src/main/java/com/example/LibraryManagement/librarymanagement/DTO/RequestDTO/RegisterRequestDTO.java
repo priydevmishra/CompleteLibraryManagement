@@ -1,10 +1,11 @@
 package com.example.LibraryManagement.librarymanagement.DTO.RequestDTO;
 
-import lombok.Builder;
-import lombok.Data;
+import lombok.*;
 
-@Data
-@Builder
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
 public class RegisterRequestDTO {
 
     private String name;

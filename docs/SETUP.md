@@ -1,0 +1,138 @@
+# Setup guide
+
+How to run the backend on your machine and on a server.
+
+## 1. Prerequisites
+
+| Tool | Version | Check |
+|---|---|---|
+| JDK | 17 or newer | `java -version` |
+| MySQL | 8.x | `mysql --version` |
+| Redis | 6 or newer | `redis-cli ping` → `PONG` |
+| Git | any | |
+| Docker (optional) | any | makes MySQL and Redis a one-liner |
+| AWS account (optional) | | needed for images (S3) and emails (SQS + SES) |
+
+Maven is **not** required: use the wrapper `./mvnw` (or `mvnw.cmd` on Windows).
+
+## 2. Database and Redis
+
+With Docker:
+
+```bash
+docker run -d --name library-mysql -e MYSQL_ROOT_PASSWORD=change-me -e MYSQL_DATABASE=librarymanagement -p 3306:3306 mysql:8
+docker run -d --name library-redis -p 6379:6379 redis:7
+```
+
+Without Docker, install both, then run:
+
+```sql
+CREATE DATABASE librarymanagement;
+```
+
+Tables are created automatically on the first start (`spring.jpa.hibernate.ddl-auto=update`).
+
+## 3. Secrets
+
+```bash
+cp local-secrets.example.properties local-secrets.properties
+```
+
+`local-secrets.properties` is git-ignored and loaded from the **folder you start the app in** (the project root).
+Fill in at least these:
+
+| Key | Example / how to get it |
+|---|---|
+| `DB_PASSWORD` | your MySQL password |
+| `JWT_SECRET` | `openssl rand -base64 48` (must be 32+ characters, or the app will not start) |
+| `BOOTSTRAP_ADMIN_EMAIL` | the first librarian's email |
+| `BOOTSTRAP_ADMIN_PASSWORD` | must pass the password policy (e.g. `Shelf#Keeper2026`) |
+| `BOOTSTRAP_ADMIN_MOBILE` | optional, e.g. `9876543210` |
+| `LIBRARY_MONTHLY_FEE` | optional monthly membership fee in ₹, e.g. `100`. Leave empty or `0` for no fee |
+| `LIBRARY_FEE_START_MONTH` | optional, e.g. `2026-12`. Students who joined earlier owe fees only from this month |
+
+In production, set the same names as **environment variables** instead of using the file.
+
+## 4. Run
+
+```bash
+./mvnw spring-boot:run
+# or build a jar
+./mvnw clean package
+java -jar target/librarymanagement-0.0.1-SNAPSHOT.jar
+```
+
+Check:
+- `http://localhost:8080/swagger-ui/index.html` opens;
+- `POST /api/v1/auth/login` with the bootstrap admin returns `mustChangePassword: true`;
+- `PUT /api/v1/users/me/password` with a strong password unlocks the account.
+
+> The server binds to `0.0.0.0`, so other devices on your LAN (a phone, the librarian's PC) can reach it at
+> `http://<your-ip>:8080`. Add their origin to `CORSConfig` if a browser frontend runs there.
+
+## 5. AWS (images and emails)
+
+Without AWS the app still runs. Image uploads and emails fail with a logged error, and the email worker stays idle.
+
+1. **S3**: create a bucket and set `AWS_S3_BUCKET` (there is no default). For public images, allow public `GetObject` on `avatars/*`,
+   `books/*` and `categories/*`, or put CloudFront in front.
+2. **SQS**: create one standard queue, for example `library-issue-return`, with a **dead-letter queue** (max
+   receives 5). Set `AWS_SQS_ISSUE_RETURN_QUEUE_URL`.
+3. **SES**: verify the sender email or domain and set it as `MAIL_FROM`. While the account is in the SES *sandbox*, also verify every
+   recipient, or request production access.
+4. **Credentials**:
+   - locally: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `~/.aws/credentials`;
+   - on EC2/ECS: leave both empty and attach an **IAM role**.
+5. Minimum IAM permissions: `s3:PutObject`, `s3:DeleteObject` on the bucket; `sqs:SendMessage`,
+   `sqs:ReceiveMessage`, `sqs:DeleteMessage` on the queue; `ses:SendEmail`.
+6. `AWS_REGION` defaults to `ap-south-1` (Mumbai).
+
+## 6. SMS with SMSGate
+
+1. Install **SMSGate** ([sms-gate.app](https://sms-gate.app)) on an Android phone that has a SIM with an SMS pack.
+2. In the app, turn on *Cloud server* and copy its username and password into `SMSGATE_USERNAME` and
+   `SMSGATE_PASSWORD`.
+3. Keep the phone charged and online. Start the app, log in as admin and call `POST /api/sms/test` with your
+   own number to check it.
+
+SMS is used for the onboarding OTP and temporary password, the forgot-password code and the monthly dues
+reminder. Without these credentials, student registration answers `503 Could not send the OTP SMS`, password
+resets send nothing, and the monthly reminder counts every SMS as failed (emails and in-app reminders still go
+out).
+
+## 7. Tests
+
+```bash
+./mvnw test
+```
+
+No MySQL, Redis or AWS is needed. Expect about 261 tests: all pass and 1 is skipped (the full-context smoke test).
+
+## 8. Production checklist
+
+- [ ] All secrets in environment variables or a secrets manager. No `local-secrets.properties` on the server
+- [ ] `spring.jpa.show-sql=false`, and schema migrations with Flyway instead of `ddl-auto=update` (see the roadmap)
+- [ ] HTTPS in front (Nginx, ALB or Caddy). JWTs must never travel over plain HTTP
+- [ ] CORS origins set to the real frontend domain
+- [ ] Redis with a password, not reachable from the internet
+- [ ] SQS dead-letter queues configured
+- [ ] Daily MySQL backups (`mysqldump`), stored outside the server
+- [ ] One app instance, or add ShedLock before running several (the daily and monthly reminder jobs)
+
+## 9. Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `jwt.secretKey (JWT_SECRET) must be at least 32 characters` | Set a longer `JWT_SECRET` |
+| `Communications link failure` | MySQL is not running, or `DB_URL` is wrong |
+| `Unable to connect to Redis` | Start Redis, or check `REDIS_HOST` / `REDIS_PORT` |
+| SQS `403` / `InvalidClientTokenId` in the log | AWS keys missing, wrong or expired, or the queue URL belongs to another account |
+| Every call returns `403 PASSWORD_CHANGE_REQUIRED` | Expected after the first login. Call `PUT /api/v1/users/me/password` |
+| Login returns `403` | The account is blocked by an admin |
+| No bootstrap admin was created | An admin already exists, `BOOTSTRAP_ADMIN_EMAIL` / `PASSWORD` is empty, or the email already belongs to a normal user (see the startup log) |
+| Startup fails with a password-policy message | `BOOTSTRAP_ADMIN_PASSWORD` is too weak: use upper, lower, digit and symbol, 8+ characters |
+| `MAIL_FROM is not set` in the log | Set `MAIL_FROM`. Queued emails are kept and sent once it is set |
+| SES `MessageRejected` | The sender or recipient is not verified while SES is in the sandbox |
+| `/api/sms/test` returns `502` | The SMSGate phone is offline or the credentials are wrong |
+| Forgot password says the code was sent, but no SMS arrives | The account has no verified mobile, is blocked, or the email is wrong (the answer is the same on purpose). Also check the SMSGate phone |
+| Membership shows `paysMembership: false` | `LIBRARY_MONTHLY_FEE` is not set (0), or the user is an admin |

@@ -6,17 +6,23 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
-@AllArgsConstructor
 @NoArgsConstructor
+@AllArgsConstructor
 public class IssueRecordResponseDTO {
-    private Long id;
-    private String bookTitle;
+    private Long issueRecordId;  // Correct
+    private String title;        // Book title
+    private String authorName;
+    private String isbn;
     private LocalDate issueDate;
     private LocalDate dueDate;
     private LocalDate returnDate;
     private Boolean isReturn;
-    private long fine;
+    private Long fine;
+    private boolean paidFine;          // true once an admin recorded the cash payment
+    private LocalDateTime finePaidAt;
+    private String studentName;
 }

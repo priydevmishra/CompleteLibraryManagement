@@ -2,21 +2,45 @@ package com.example.LibraryManagement.librarymanagement.Service;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 @Service
 public class JWTService {
 
-    private static final String SECRET_KEY = "your-super-secret-key-that-should-be-long-enough-for-security";
+    // Comes from config / environment (JWT_SECRET), never hard-coded.
+    @Value("${jwt.secretKey}")
+    private String secretKey;
 
-    private SecretKey getSignKey() {
-        return Keys.hmacShaKeyFor(SECRET_KEY.getBytes());
+    // Token lifetime in seconds.
+    @Value("${jwt.jwtExpiration:86400}")
+    private long jwtExpirationSeconds;
+
+    @Autowired
+    private RedisTemplate<String, Object> redisTemplate;
+
+    private SecretKey signKey;
+
+    @PostConstruct
+    void init() {
+        byte[] keyBytes = secretKey == null ? new byte[0] : secretKey.trim().getBytes(StandardCharsets.UTF_8);
+        if (keyBytes.length < 32) {
+            throw new IllegalStateException(
+                    "jwt.secretKey (JWT_SECRET) must be at least 32 characters long for HS256.");
+        }
+        this.signKey = Keys.hmacShaKeyFor(keyBytes);
     }
 
     public String extractEmail(String token) {
@@ -30,18 +54,25 @@ public class JWTService {
 
     private Claims extractAllClaims(String token) {
         return Jwts.parserBuilder()
-                .setSigningKey(getSignKey())
+                .setSigningKey(signKey)
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
     }
 
-    public Boolean isTokenValid(String token, org.springframework.security.core.userdetails.UserDetails userDetails) {
-        final String username = extractEmail(token);
-        return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
+    public boolean isTokenValid(String token, UserDetails userDetails) {
+        try {
+            if (isBlacklisted(token)) {
+                return false;
+            }
+            final String username = extractEmail(token);
+            return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
-    private Boolean isTokenExpired(String token) {
+    private boolean isTokenExpired(String token) {
         return extractExpiration(token).before(new Date());
     }
 
@@ -49,19 +80,40 @@ public class JWTService {
         return extractClaim(token, Claims::getExpiration);
     }
 
-    // ✅ Generate token for user
     public String generateToken(String username) {
         Map<String, Object> claims = new HashMap<>();
         return createToken(claims, username);
     }
 
     private String createToken(Map<String, Object> claims, String subject) {
+        long now = System.currentTimeMillis();
         return Jwts.builder()
-                .setClaims(claims)   // ✅ NOT claims()
+                .setClaims(claims)
                 .setSubject(subject)
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 10))
-                .signWith(getSignKey(), SignatureAlgorithm.HS256)
+                .setIssuedAt(new Date(now))
+                .setExpiration(new Date(now + jwtExpirationSeconds * 1000))
+                .signWith(signKey, SignatureAlgorithm.HS256)
                 .compact();
+    }
+
+    /**
+     * Revokes a token until it would have expired anyway.
+     * @return true if the token was valid and is now revoked, false if it was already invalid/expired.
+     */
+    public boolean blacklistToken(String token) {
+        try {
+            long ttl = extractExpiration(token).getTime() - System.currentTimeMillis();
+            if (ttl > 0) {
+                redisTemplate.opsForValue().set("BL:" + token, true, ttl, TimeUnit.MILLISECONDS);
+                return true;
+            }
+            return false;
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    public boolean isBlacklisted(String token) {
+        return Boolean.TRUE.equals(redisTemplate.hasKey("BL:" + token));
     }
 }

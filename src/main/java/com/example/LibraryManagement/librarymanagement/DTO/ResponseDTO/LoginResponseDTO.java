@@ -12,4 +12,6 @@ public class LoginResponseDTO {
     private String jwtToken;
     private String email;
     private Set<String> roles;
+    // true -> the frontend must show the "set your own password" popup before anything else
+    private boolean mustChangePassword;
 }

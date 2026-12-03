@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local secrets ###
+local-secrets.properties
+.env
+
+# local database backups (contain personal data and password hashes)
+db-backups/

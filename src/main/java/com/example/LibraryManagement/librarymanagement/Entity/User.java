@@ -1,6 +1,10 @@
 package com.example.LibraryManagement.librarymanagement.Entity;
 
-import com.fasterxml.jackson.annotation.JsonManagedReference;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UuidGenerator;
+
+import java.util.UUID;
+
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
@@ -9,6 +13,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -20,29 +25,48 @@ import java.util.stream.Collectors;
 @Table(name = "users")
 public class User implements UserDetails {
 
+    // UUID primary key (stored as BINARY(16) in MySQL; read it with BIN_TO_UUID(id))
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue
+    @UuidGenerator
+    private UUID id;
 
     private String name;
-    private String email;
-    private String mobileNumber;
-    private String password;
-    private LocalDateTime lastOtpSent;
-    private int sentOtpCount;
-    private int totalAttempts;
+    private String avatar;
 
-    @JsonManagedReference
-    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
-    private Otp otp;
+    @Column(nullable = false, unique = true)
+    private String email;
+
+    // stored as +91XXXXXXXXXX; unique so one phone = one account (MySQL allows many NULLs)
+    @Column(unique = true, length = 15)
+    private String mobileNumber;
+
+    // true once the student's phone was verified with an OTP when the librarian created the account
+    private boolean mobileVerified = false;
+
+    // true for accounts created by someone else (librarian / bootstrap): the user must set
+    // their own password before they can use anything else
+    private boolean mustChangePassword = false;
+
+    private String password;
+
+    // when the account was created; membership fees are due from this month on (null for accounts made before)
+    @CreationTimestamp
+    @Column(updatable = false)
+    private LocalDateTime createdAt;
+    private boolean locked = false;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "role")
     private Set<String> roles;
 
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    // No cascade: deleting a user must not erase borrowing / fine history. Block the user instead.
+    @OneToMany(mappedBy = "user")
     private Set<IssueRecord> issueRecords;
+
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<Notification> notifications;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -68,7 +92,7 @@ public class User implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return !locked;
     }
 
     @Override

@@ -33,6 +33,9 @@ public class LibraryEventsQueueWorker {
     //fixedDelay use kiyaa, to avoid overlapping runs when using long polling
     @Scheduled(fixedDelay = 5000)
     public void pollQueue() {
+        // AWS not configured (e.g. local development): nothing to poll
+        if (issueReturnQueueURL == null || issueReturnQueueURL.isBlank()) return;
+
         ReceiveMessageRequest req = ReceiveMessageRequest.builder()
                 .queueUrl(issueReturnQueueURL)
                 .waitTimeSeconds(20)            // long poll
@@ -105,6 +108,11 @@ public class LibraryEventsQueueWorker {
                     break;
                 case "RETURN_BOOK":
                     emailSendingService.sendEmail(to, "Book Returned Successfully", body);
+                    break;
+                case "MONTHLY_DUES":
+                    emailSendingService.sendEmail(to,
+                            Optional.ofNullable(data.get("subject")).map(Object::toString).orElse("Your library dues"),
+                            body);
                     break;
                 case "DUE_REMINDER":
                     // implement reminder behaviour — e.g. different subject/template

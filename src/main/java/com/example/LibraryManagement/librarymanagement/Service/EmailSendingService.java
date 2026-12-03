@@ -1,6 +1,6 @@
 package com.example.LibraryManagement.librarymanagement.Service;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.ses.SesClient;
 import software.amazon.awssdk.services.ses.model.*;
@@ -8,33 +8,32 @@ import software.amazon.awssdk.services.ses.model.*;
 @Service
 public class EmailSendingService {
 
-    @Autowired
-    private SesClient sesClient;
+    private final SesClient sesClient;
 
-    public void sendEmail(String to, String subject, String body){
+    /** Verified SES sender address (MAIL_FROM). Empty = email sending is not configured. */
+    private final String fromAddress;
 
-        Destination destination = Destination.builder()
-                .toAddresses(to).build();
+    public EmailSendingService(SesClient sesClient, @Value("${library.mail.from:}") String fromAddress) {
+        this.sesClient = sesClient;
+        this.fromAddress = fromAddress == null ? "" : fromAddress.trim();
+    }
 
-        Content sub = Content.builder()
-                .data(subject)
-                .build();
+    public void sendEmail(String to, String subject, String htmlBody) {
+        if (fromAddress.isEmpty()) {
+            // The workers keep the SQS message, so the email goes out once MAIL_FROM is set.
+            throw new IllegalStateException("library.mail.from (MAIL_FROM) is not set: cannot send email");
+        }
 
-        Content bodyContent = Content.builder()
-                .data(body).build();
-
-        Body bodyObj = Body.builder()
-                .text(bodyContent).build();
-
-        Message message =Message.builder()
-                .subject(sub)
-                .body(bodyObj)
-                .build();
+        Content subjectContent = Content.builder().data(subject).charset("UTF-8").build();
+        Content htmlContent = Content.builder().data(htmlBody).charset("UTF-8").build();
 
         SendEmailRequest request = SendEmailRequest.builder()
-                .destination(destination)
-                .message(message)
-                .source("priydevmishra389@gmail.com")
+                .destination(Destination.builder().toAddresses(to).build())
+                .message(Message.builder()
+                        .subject(subjectContent)
+                        .body(Body.builder().html(htmlContent).build())
+                        .build())
+                .source(fromAddress)
                 .build();
 
         sesClient.sendEmail(request);

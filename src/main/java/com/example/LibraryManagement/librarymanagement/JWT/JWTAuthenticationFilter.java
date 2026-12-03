@@ -1,10 +1,6 @@
 package com.example.LibraryManagement.librarymanagement.JWT;
 
-import com.example.LibraryManagement.librarymanagement.Entity.User;
-import com.example.LibraryManagement.librarymanagement.Repository.UserRepository;
-import com.example.LibraryManagement.librarymanagement.Service.CustomUserDetailsService;
 import com.example.LibraryManagement.librarymanagement.Service.JWTService;
-import com.example.LibraryManagement.librarymanagement.exception.ResourceNotFoundException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,12 +10,12 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Optional;
 
 @Component
 public class JWTAuthenticationFilter extends OncePerRequestFilter {
@@ -30,8 +26,6 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
     @Autowired
     private UserDetailsService userDetailsService;
 
-    @Autowired
-    private UserRepository userRepository;
     //OnceperRF kaa use basically async ke one request ke liye verify it.
     //this is the main class, jwt service is the implementation of the methods used in this class
     //Steps :-
@@ -39,23 +33,23 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
     //ii). we store bearer in a variable like s=s.substring(7)  //bearer length is 7.
     //iii). Extract the username (btw payload contains username and otherdetails)
     //iv). Get the username by using username using derived query method.
-    //v). validate the token.
-    //vi). Load the user and create the authentication with userRoles
-    //vii). Set the authentication
+    //v). validate the token (signature, expiry, not logged out).
+    //vi). Check the account is still allowed to log in (not blocked by admin).
+    //vii). Load the user and create the authentication with userRoles, then set it.
+    // If any step fails we simply don't authenticate; Spring Security then answers 401 for protected urls.
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
 
         final String authHeader = request.getHeader("Authorization");
-        final String jwtToken;
-        final String email;
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        jwtToken = authHeader.substring(7);
+        final String jwtToken = authHeader.substring(7);
+        final String email;
 
         try {
             email = jwtService.extractEmail(jwtToken);
@@ -65,11 +59,20 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-
         if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-            if (userDetails!=null && jwtService.isTokenValid(jwtToken, userDetails)) {
+            UserDetails userDetails;
+            try {
+                userDetails = userDetailsService.loadUserByUsername(email);
+            } catch (UsernameNotFoundException e) {
+                // user was deleted after the token was issued
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            boolean accountActive = userDetails.isAccountNonLocked() && userDetails.isEnabled();
+
+            if (accountActive && jwtService.isTokenValid(jwtToken, userDetails)) {
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authToken);
