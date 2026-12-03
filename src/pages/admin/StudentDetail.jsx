@@ -4,7 +4,7 @@ import { ArrowLeft, MessageSquare } from 'lucide-react'
 import { issuesApi, notificationsApi, usersApi } from '../../api'
 import { useAsync } from '../../hooks/useAsync'
 import { useToast } from '../../context/ToastContext'
-import { FineItemsTable, MembershipPayments } from '../../components/DuesTables'
+import { FineItemsTable, MembershipPayments, MembershipStatus } from '../../components/DuesTables'
 import Avatar from '../../components/ui/Avatar'
 import Badge, { LoanBadge } from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
@@ -14,7 +14,7 @@ import Modal, { ConfirmDialog } from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
 import { ErrorState, Loader } from '../../components/ui/States'
 import { Table, Td, Th } from '../../components/ui/Table'
-import { formatDate, loanStatus, monthLabel, rupees } from '../../utils/format'
+import { formatDate, isoDate, isoDaysAgo, loanStatus, rupees } from '../../utils/format'
 
 function MessageModal({ user, onClose }) {
   const toast = useToast()
@@ -128,6 +128,54 @@ function FinesCard({ userId }) {
   )
 }
 
+// the day the fee cycle starts can be corrected until the first fee is collected
+function JoinedOnEditor({ userId, joinedOn, onSaved }) {
+  const toast = useToast()
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(joinedOn)
+  const [saving, setSaving] = useState(false)
+
+  async function save(e) {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      await usersApi.changeJoinedOn(userId, value)
+      toast.success(`Joining date set to ${formatDate(value)}.`)
+      setEditing(false)
+      onSaved()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!editing) {
+    return (
+      <button type="button" onClick={() => setEditing(true)} className="mt-3 text-xs text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline">
+        Wrong joining date? Change it
+      </button>
+    )
+  }
+  return (
+    <form onSubmit={save} className="mt-3 flex flex-wrap items-end gap-2">
+      <Input
+        label="Joined on"
+        type="date"
+        value={value}
+        min={isoDaysAgo(365)}
+        max={isoDate()}
+        onChange={(e) => setValue(e.target.value)}
+        required
+      />
+      <Button type="submit" size="sm" loading={saving}>Save</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={() => { setEditing(false); setValue(joinedOn) }}>
+        Cancel
+      </Button>
+    </form>
+  )
+}
+
 function MembershipCard({ userId }) {
   const toast = useToast()
   const membership = useAsync(() => usersApi.membership(userId), [userId])
@@ -140,7 +188,7 @@ function MembershipCard({ userId }) {
   if (membership.error) return <Card title="Membership"><ErrorState error={membership.error} onRetry={membership.reload} /></Card>
   if (!m.paysMembership) return null
 
-  const count = Number(months) || m.dueMonths.length
+  const count = Number(months) || m.duePeriods.length
   const amount = count * m.monthlyFee
 
   async function collect() {
@@ -161,20 +209,10 @@ function MembershipCard({ userId }) {
   return (
     <Card title="Membership" bodyClassName="">
       <div className="grid gap-5 px-5 py-4 sm:grid-cols-2">
-        <div className="text-sm">
-          <p className="text-stone-500">Due now</p>
-          <p className="tabular mt-0.5 text-xl font-semibold">{rupees(m.amountDue)}</p>
-          <p className="mt-1 text-xs text-stone-500">
-            {rupees(m.monthlyFee)}/month · {m.paidUntil ? `paid until ${monthLabel(m.paidUntil)}` : 'nothing paid yet'}
-          </p>
-          {m.dueMonths.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {m.dueMonths.map((month) => (
-                <Badge key={month} tone="amber">
-                  {monthLabel(month)}
-                </Badge>
-              ))}
-            </div>
+        <div>
+          <MembershipStatus membership={m} />
+          {m.canChangeJoinedOn && (
+            <JoinedOnEditor key={m.joinedOn} userId={userId} joinedOn={m.joinedOn} onSaved={membership.reload} />
           )}
         </div>
         <form
@@ -188,11 +226,11 @@ function MembershipCard({ userId }) {
             label="Months to collect"
             type="number"
             min={1}
-            max={m.dueMonths.length + 12}
+            max={m.duePeriods.length + 12}
             value={months}
             onChange={(e) => setMonths(e.target.value)}
-            placeholder={m.dueMonths.length ? `${m.dueMonths.length} (everything due)` : '1'}
-            hint="Oldest unpaid months first, then months in advance."
+            placeholder={m.duePeriods.length ? `${m.duePeriods.length} (everything due)` : '1'}
+            hint="Oldest unpaid month first, then months in advance."
           />
           <Button type="submit" size="sm" disabled={count === 0}>
             {count > 0 ? `Collect ${rupees(amount)}` : 'Nothing due'}

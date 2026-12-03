@@ -47,11 +47,33 @@ export function rupees(amount) {
   return '₹' + Number(amount ?? 0).toLocaleString('en-IN')
 }
 
-// "2026-11" -> "Nov 2026"
-export function monthLabel(yearMonth) {
-  if (!yearMonth) return '—'
-  const [y, m] = yearMonth.split('-').map(Number)
-  return `${MONTHS[m - 1]} ${y}`
+// one fee period: "17 Jul – 16 Aug 2026", or "17 Dec 2026 – 16 Jan 2027" across a new year
+export function periodLabel(start, end) {
+  const from = toDate(start)
+  const to = toDate(end)
+  if (!from || !to) return '—'
+  const head = `${from.getDate()} ${MONTHS[from.getMonth()]}`
+  return from.getFullYear() === to.getFullYear()
+    ? `${head} – ${formatDate(to)}`
+    : `${formatDate(from)} – ${formatDate(to)}`
+}
+
+// fee waiting since `days` days (0 = it fell due today)
+export function overdueLabel(days) {
+  if (!days) return 'Due today'
+  return `${days} ${days === 1 ? 'day' : 'days'} overdue`
+}
+
+// yyyy-mm-dd in the browser's local time, for <input type="date">
+export function isoDate(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+export function isoDaysAgo(days) {
+  const d = new Date()
+  d.setDate(d.getDate() - days)
+  return isoDate(d)
 }
 
 export function daysUntil(value) {

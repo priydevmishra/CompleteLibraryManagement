@@ -81,6 +81,9 @@ export const usersApi = {
   unblock: (id) => request(`/api/v1/users/${id}/unblock`, { method: 'PUT' }),
   remove: (id) => request(`/api/v1/users/${id}`, { method: 'DELETE' }),
   membership: (id) => request(`/api/v1/users/${id}/membership`),
+  changeJoinedOn: (id, joinedOn) =>
+    request(`/api/v1/users/${id}/membership/joined-on`, { method: 'PUT', body: { joinedOn } }),
+  pendingFees: () => request('/api/v1/users/membership/pending'),
   collectMembership: (id, months) =>
     request(`/api/v1/users/${id}/membership/collect`, { method: 'POST', body: months ? { months } : undefined }),
   sendPaymentReminders: () => request('/api/v1/users/payment-reminders', { method: 'POST' }),

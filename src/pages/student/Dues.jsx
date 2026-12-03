@@ -1,10 +1,9 @@
 import { meApi } from '../../api'
 import { useAsync } from '../../hooks/useAsync'
-import Badge from '../../components/ui/Badge'
 import Card, { PageHeader } from '../../components/ui/Card'
 import { ErrorState, Loader } from '../../components/ui/States'
-import { FineItemsTable, MembershipPayments } from '../../components/DuesTables'
-import { monthLabel, rupees } from '../../utils/format'
+import { FineItemsTable, MembershipPayments, MembershipStatus } from '../../components/DuesTables'
+import { rupees } from '../../utils/format'
 
 export default function Dues() {
   const fines = useAsync(() => meApi.fines(), [])
@@ -60,26 +59,11 @@ export default function Dues() {
         ) : (
           m.paysMembership && (
             <Card title="Membership" bodyClassName="">
-              <div className="flex flex-wrap items-start justify-between gap-6 px-5 py-4">
-                <div>
-                  <p className="text-xs text-stone-500">Due now</p>
-                  <p className="tabular mt-1 text-2xl font-semibold">{rupees(m.amountDue)}</p>
-                  <p className="mt-1 text-xs text-stone-500">
-                    {rupees(m.monthlyFee)} per month · {m.paidUntil ? `paid until ${monthLabel(m.paidUntil)}` : 'nothing paid yet'}
-                  </p>
-                </div>
-                {m.dueMonths.length > 0 && (
-                  <div className="max-w-md">
-                    <p className="mb-2 text-xs text-stone-500">Unpaid months</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {m.dueMonths.map((month) => (
-                        <Badge key={month} tone="amber">
-                          {monthLabel(month)}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
+              <div className="px-5 py-4">
+                <MembershipStatus membership={m} />
+                <p className="mt-3 text-xs text-stone-500">
+                  Your month runs from the day you joined, so each fee falls due on the same date every month.
+                </p>
               </div>
               <MembershipPayments payments={m.payments} />
             </Card>

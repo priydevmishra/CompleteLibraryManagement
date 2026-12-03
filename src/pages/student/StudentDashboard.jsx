@@ -6,7 +6,7 @@ import { useAsync } from '../../hooks/useAsync'
 import Card, { StatCard } from '../../components/ui/Card'
 import BookCover from '../../components/ui/BookCover'
 import { EmptyState, ErrorState, Loader } from '../../components/ui/States'
-import { daysUntil, dueLabel, firstName, greeting, rupees } from '../../utils/format'
+import { daysUntil, dueLabel, firstName, formatDate, greeting, rupees } from '../../utils/format'
 
 const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -96,8 +96,15 @@ export default function StudentDashboard() {
               <dd className="tabular font-medium">{fines.data ? rupees(fines.data.fine) : '—'}</dd>
             </div>
             {membership.data?.paysMembership && (
-              <div className="flex justify-between">
-                <dt className="text-stone-500">Membership</dt>
+              <div className="flex justify-between gap-3">
+                <dt className="text-stone-500">
+                  Membership
+                  <span className={`block text-xs ${membership.data.amountDue > 0 ? 'text-amber-800' : 'text-stone-400'}`}>
+                    {membership.data.amountDue > 0
+                      ? `unpaid since ${formatDate(membership.data.dueSince)}`
+                      : `next fee due ${formatDate(membership.data.nextDueDate)}`}
+                  </span>
+                </dt>
                 <dd className="tabular font-medium">{rupees(membership.data.amountDue)}</dd>
               </div>
             )}

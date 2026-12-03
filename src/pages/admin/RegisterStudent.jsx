@@ -7,6 +7,7 @@ import { useCountdown } from '../../hooks/useCountdown'
 import Button, { buttonStyles } from '../../components/ui/Button'
 import Card, { DetailList, PageHeader } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Field'
+import { isoDate, isoDaysAgo } from '../../utils/format'
 
 const steps = ['Student details', 'Verify mobile', 'Done']
 
@@ -33,7 +34,7 @@ function Stepper({ current }) {
 export default function RegisterStudent() {
   const toast = useToast()
   const [step, setStep] = useState(0)
-  const [form, setForm] = useState({ name: '', email: '', mobileNumber: '' })
+  const [form, setForm] = useState({ name: '', email: '', mobileNumber: '', joinedOn: isoDate() })
   const [registration, setRegistration] = useState(null)
   const [otp, setOtp] = useState('')
   const [result, setResult] = useState(null)
@@ -53,6 +54,7 @@ export default function RegisterStudent() {
         name: form.name.trim(),
         email: form.email.trim(),
         mobileNumber: form.mobileNumber.trim(),
+        joinedOn: form.joinedOn || undefined,
       })
       setRegistration(res)
       setResendIn(res.resendAfterSeconds ?? 30)
@@ -102,7 +104,7 @@ export default function RegisterStudent() {
   }
 
   function reset() {
-    setForm({ name: '', email: '', mobileNumber: '' })
+    setForm({ name: '', email: '', mobileNumber: '', joinedOn: isoDate() })
     setRegistration(null)
     setOtp('')
     setResult(null)
@@ -127,7 +129,7 @@ export default function RegisterStudent() {
         {step === 0 && (
           <form onSubmit={start} className="space-y-4">
             <Input label="Full name" value={form.name} onChange={set('name')} required autoFocus />
-            <Input label="Email" type="email" value={form.email} onChange={set('email')} required hint="The student logs in with this." />
+            <Input label="Email" type="email" value={form.email} onChange={set('email')} required hint="The student can log in with this or their mobile number." />
             <Input
               label="Mobile number"
               type="tel"
@@ -136,6 +138,16 @@ export default function RegisterStudent() {
               required
               placeholder="98765 43210"
               hint="Indian number. The OTP and the temporary password are sent here."
+            />
+            <Input
+              label="Joined on"
+              type="date"
+              value={form.joinedOn}
+              min={isoDaysAgo(365)}
+              max={isoDate()}
+              onChange={set('joinedOn')}
+              required
+              hint="The monthly fee falls due on this date every month. Change it if the student joined earlier."
             />
             {error && <p className="text-sm text-red-600">{error}</p>}
             <Button type="submit" loading={loading}>
