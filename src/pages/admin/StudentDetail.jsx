@@ -1,0 +1,364 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, MessageSquare } from 'lucide-react'
+import { issuesApi, notificationsApi, usersApi } from '../../api'
+import { useAsync } from '../../hooks/useAsync'
+import { useToast } from '../../context/ToastContext'
+import { FineItemsTable, MembershipPayments } from '../../components/DuesTables'
+import Avatar from '../../components/ui/Avatar'
+import Badge, { LoanBadge } from '../../components/ui/Badge'
+import Button from '../../components/ui/Button'
+import Card from '../../components/ui/Card'
+import { Input, Textarea } from '../../components/ui/Field'
+import Modal, { ConfirmDialog } from '../../components/ui/Modal'
+import Pagination from '../../components/ui/Pagination'
+import { ErrorState, Loader } from '../../components/ui/States'
+import { Table, Td, Th } from '../../components/ui/Table'
+import { formatDate, loanStatus, monthLabel, rupees } from '../../utils/format'
+
+function MessageModal({ user, onClose }) {
+  const toast = useToast()
+  const [title, setTitle] = useState('')
+  const [message, setMessage] = useState('')
+  const [sending, setSending] = useState(false)
+
+  async function send(e) {
+    e.preventDefault()
+    setSending(true)
+    try {
+      const res = await notificationsApi.send({ email: user.email, title: title.trim(), message: message.trim(), type: 'LIBRARY_MESSAGE' })
+      if (res && res.success === false) throw new Error(res.message)
+      toast.success(`Message sent to ${user.name}.`)
+      onClose()
+    } catch (err) {
+      toast.error(err.message)
+      setSending(false)
+    }
+  }
+
+  return (
+    <Modal
+      open
+      title={`Message ${user.name}`}
+      description="Shows up in the student's notifications."
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={sending}>
+            Cancel
+          </Button>
+          <Button type="submit" form="message-form" loading={sending}>
+            Send
+          </Button>
+        </>
+      }
+    >
+      <form id="message-form" onSubmit={send} className="space-y-4">
+        <Input label="Subject" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={100} autoFocus />
+        <Textarea label="Message" value={message} onChange={(e) => setMessage(e.target.value)} required maxLength={500} />
+      </form>
+    </Modal>
+  )
+}
+
+function FinesCard({ userId }) {
+  const toast = useToast()
+  const fines = useAsync(() => usersApi.fines(userId), [userId])
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function collect() {
+    setBusy(true)
+    try {
+      const res = await usersApi.collectFines(userId)
+      toast.success(res.message)
+      setConfirming(false)
+      fines.reload()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const f = fines.data
+  return (
+    <Card
+      title="Fines"
+      bodyClassName=""
+      action={
+        f?.unpaidFine > 0 && (
+          <Button size="sm" onClick={() => setConfirming(true)}>
+            Collect {rupees(f.unpaidFine)}
+          </Button>
+        )
+      }
+    >
+      {fines.loading ? (
+        <Loader className="py-8" />
+      ) : fines.error ? (
+        <ErrorState error={fines.error} onRetry={fines.reload} />
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-x-8 gap-y-2 border-b border-stone-200 px-5 py-3 text-sm">
+            <span>
+              Total <span className="tabular font-semibold">{rupees(f.fine)}</span>
+            </span>
+            <span className="text-stone-500">
+              Collectable <span className="tabular text-stone-800">{rupees(f.unpaidFine)}</span>
+            </span>
+            <span className="text-stone-500">
+              Still growing <span className="tabular text-stone-800">{rupees(f.runningFine)}</span>
+            </span>
+            {!f.canBorrow && <Badge tone="amber">Borrowing paused</Badge>}
+          </div>
+          <FineItemsTable items={f.items} />
+        </>
+      )}
+      <ConfirmDialog
+        open={confirming}
+        title="Collect fines in cash?"
+        message={`Record ${rupees(f?.unpaidFine)} from returned books as paid. Fines on books still out are collected after they come back.`}
+        confirmLabel="Cash received"
+        loading={busy}
+        onConfirm={collect}
+        onClose={() => setConfirming(false)}
+      />
+    </Card>
+  )
+}
+
+function MembershipCard({ userId }) {
+  const toast = useToast()
+  const membership = useAsync(() => usersApi.membership(userId), [userId])
+  const [months, setMonths] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const m = membership.data
+  if (membership.loading) return <Card title="Membership"><Loader className="py-6" /></Card>
+  if (membership.error) return <Card title="Membership"><ErrorState error={membership.error} onRetry={membership.reload} /></Card>
+  if (!m.paysMembership) return null
+
+  const count = Number(months) || m.dueMonths.length
+  const amount = count * m.monthlyFee
+
+  async function collect() {
+    setBusy(true)
+    try {
+      const res = await usersApi.collectMembership(userId, months ? Number(months) : undefined)
+      toast.success(res.message)
+      setMonths('')
+      membership.reload()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setBusy(false)
+      setConfirming(false)
+    }
+  }
+
+  return (
+    <Card title="Membership" bodyClassName="">
+      <div className="grid gap-5 px-5 py-4 sm:grid-cols-2">
+        <div className="text-sm">
+          <p className="text-stone-500">Due now</p>
+          <p className="tabular mt-0.5 text-xl font-semibold">{rupees(m.amountDue)}</p>
+          <p className="mt-1 text-xs text-stone-500">
+            {rupees(m.monthlyFee)}/month · {m.paidUntil ? `paid until ${monthLabel(m.paidUntil)}` : 'nothing paid yet'}
+          </p>
+          {m.dueMonths.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {m.dueMonths.map((month) => (
+                <Badge key={month} tone="amber">
+                  {monthLabel(month)}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            setConfirming(true)
+          }}
+          className="space-y-3 sm:border-l sm:border-stone-100 sm:pl-5"
+        >
+          <Input
+            label="Months to collect"
+            type="number"
+            min={1}
+            max={m.dueMonths.length + 12}
+            value={months}
+            onChange={(e) => setMonths(e.target.value)}
+            placeholder={m.dueMonths.length ? `${m.dueMonths.length} (everything due)` : '1'}
+            hint="Oldest unpaid months first, then months in advance."
+          />
+          <Button type="submit" size="sm" disabled={count === 0}>
+            {count > 0 ? `Collect ${rupees(amount)}` : 'Nothing due'}
+          </Button>
+        </form>
+      </div>
+      <MembershipPayments payments={m.payments} />
+      <ConfirmDialog
+        open={confirming}
+        title="Collect membership in cash?"
+        message={`Record ${rupees(amount)} for ${count} ${count === 1 ? 'month' : 'months'}, oldest unpaid month first.`}
+        confirmLabel="Cash received"
+        loading={busy}
+        onConfirm={collect}
+        onClose={() => setConfirming(false)}
+      />
+    </Card>
+  )
+}
+
+function LoansCard({ userId }) {
+  const [page, setPage] = useState(0)
+  const loans = useAsync(() => issuesApi.search({ userId, status: 'all', page, size: 8 }), [userId, page])
+
+  return (
+    <Card title="Borrowing history" bodyClassName="">
+      {loans.loading && !loans.data ? (
+        <Loader className="py-8" />
+      ) : loans.error ? (
+        <ErrorState error={loans.error} onRetry={loans.reload} />
+      ) : loans.data.content.length === 0 ? (
+        <p className="px-5 py-6 text-sm text-stone-500">Hasn't borrowed anything yet.</p>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Book</Th>
+              <Th>Issued</Th>
+              <Th>Due</Th>
+              <Th>Status</Th>
+              <Th className="text-right">Fine</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {loans.data.content.map((r) => (
+              <tr key={r.issueRecordId}>
+                <Td className="font-medium">{r.title}</Td>
+                <Td className="whitespace-nowrap text-stone-600">{formatDate(r.issueDate)}</Td>
+                <Td className="whitespace-nowrap text-stone-600">{formatDate(r.dueDate)}</Td>
+                <Td>
+                  <LoanBadge status={loanStatus(r)} />
+                </Td>
+                <Td className="tabular text-right">
+                  {r.fine > 0 ? `${rupees(r.fine)}${r.paidFine ? ' · paid' : ''}` : <span className="text-stone-400">—</span>}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      <Pagination page={loans.data} onChange={setPage} />
+    </Card>
+  )
+}
+
+export default function StudentDetail() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const user = useAsync(() => usersApi.get(id), [id])
+  const [messaging, setMessaging] = useState(false)
+  const [confirm, setConfirm] = useState(null) // 'block' | 'unblock' | 'delete'
+  const [busy, setBusy] = useState(false)
+
+  const back = (
+    <Link to="/admin/students" className="mb-4 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
+      <ArrowLeft className="size-4" /> Students
+    </Link>
+  )
+
+  if (user.loading && !user.data) return <Loader />
+  if (user.error) return (<>{back}<ErrorState error={user.error} onRetry={user.reload} /></>)
+
+  const u = user.data
+  const isLibrarian = u.roles?.includes('ROLE_ADMIN')
+
+  async function runConfirmed() {
+    setBusy(true)
+    try {
+      if (confirm === 'delete') {
+        await usersApi.remove(u.id)
+        toast.success(`${u.name}'s account was deleted.`)
+        navigate('/admin/students', { replace: true })
+        return
+      }
+      await (confirm === 'block' ? usersApi.block(u.id) : usersApi.unblock(u.id))
+      toast.success(confirm === 'block' ? `${u.name} is blocked.` : `${u.name} can log in again.`)
+      user.setData({ ...u, locked: confirm === 'block' })
+      setConfirm(null)
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const confirmText = {
+    block: ['Block this account?', `${u.name} won't be able to log in or borrow until you unblock them.`, 'Block'],
+    unblock: ['Unblock this account?', `${u.name} will be able to log in again.`, 'Unblock'],
+    delete: ['Delete this account?', `This permanently deletes ${u.name}'s account. Accounts with borrowing history usually can't be deleted; block them instead.`, 'Delete'],
+  }
+
+  return (
+    <>
+      {back}
+      <div className="mb-6 flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <Avatar name={u.name} src={u.avatar} size="size-14" text="text-base" />
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-semibold">{u.name}</h1>
+              {isLibrarian && <Badge tone="dark">Librarian</Badge>}
+              {u.locked && <Badge tone="red">Blocked</Badge>}
+            </div>
+            <p className="text-sm text-stone-500">
+              {u.email}
+              {u.mobileNumber && <span className="tabular"> · {u.mobileNumber}</span>}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setMessaging(true)}>
+            <MessageSquare className="size-3.5" /> Message
+          </Button>
+          {!isLibrarian && (
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setConfirm(u.locked ? 'unblock' : 'block')}>
+                {u.locked ? 'Unblock' : 'Block'}
+              </Button>
+              <Button variant="danger" size="sm" onClick={() => setConfirm('delete')}>
+                Delete
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6">
+        <FinesCard userId={u.id} />
+        <MembershipCard userId={u.id} />
+        <LoansCard userId={u.id} />
+      </div>
+
+      {messaging && <MessageModal user={u} onClose={() => setMessaging(false)} />}
+      {confirm && (
+        <ConfirmDialog
+          open
+          title={confirmText[confirm][0]}
+          message={confirmText[confirm][1]}
+          confirmLabel={confirmText[confirm][2]}
+          danger={confirm !== 'unblock'}
+          loading={busy}
+          onConfirm={runConfirmed}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+    </>
+  )
+}
