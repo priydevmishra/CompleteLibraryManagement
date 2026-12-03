@@ -84,7 +84,9 @@ Items marked **(good first issue)** are small and self-contained, good for new c
 
 ## Frontend (separate repository)
 
-The frontend still calls the **old URLs** and does not have the new screens yet. Missing pieces:
+A new React + Tailwind frontend (`library-frontend`, next to this folder) uses the `/api/v1` URLs and has every
+screen: student and librarian dashboards, OTP registration, forced password change, forgot password, fines and
+membership. The **old** frontend still calls the old URLs. If you keep using it, it is missing:
 - `/api/v1` URLs;
 - the student-registration (OTP) screen for the librarian;
 - the forced password-change popup;

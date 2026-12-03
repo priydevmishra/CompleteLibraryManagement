@@ -62,7 +62,7 @@ valid until they expire.
 
 | Method | Path | Role | Body / params | Response |
 |---|---|---|---|---|
-| GET | `/me` | 👤 | none | `UserDTO {id, name, avatar, email, mobileNumber, roles}` |
+| GET | `/me` | 👤 | none | `UserDTO {id, name, avatar, email, mobileNumber, roles, locked}` |
 | PUT | `/me` | 👤 | multipart: `data` = JSON string `{name}`, `avatar` (optional) | updated user. Email and mobile cannot be changed here |
 | PUT | `/me/password` | 👤 | `{oldPassword, newPassword}` | `200` · `400` wrong old password or weak new one. Clears `mustChangePassword` |
 | GET | `/me/dashboard` | 👤 | none | `{totalBooks, booksOverdue, totalFine, totalReturnedBooks}` |

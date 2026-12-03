@@ -333,7 +333,7 @@ class SecurityWebTest {
 
         @Test
         void canStillUseOwnEndpoints() throws Exception {
-            when(userService.viewProfile()).thenReturn(new UserDTO(UUID.randomUUID(), "Student", null, "student@test.local", null, Set.of("ROLE_USER")));
+            when(userService.viewProfile()).thenReturn(new UserDTO(UUID.randomUUID(), "Student", null, "student@test.local", null, Set.of("ROLE_USER"), false));
             mvc.perform(get("/api/v1/users/me"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.email").value("student@test.local"));

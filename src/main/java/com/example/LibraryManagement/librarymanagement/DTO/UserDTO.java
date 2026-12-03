@@ -24,5 +24,8 @@ public class UserDTO {
     private String mobileNumber;
 
     private Set<String> roles;
+
+    /** true when an admin has blocked the account (read-only here: block/unblock have their own endpoints). */
+    private boolean locked;
 }
 
