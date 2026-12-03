@@ -13,7 +13,7 @@ Step-by-step sequence diagrams of the important use cases. For the "why" behind 
 8. [Logout](#8-logout)
 9. [Forgot password](#9-forgot-password)
 10. [Membership fee at the counter](#10-membership-fee-at-the-counter)
-11. [Monthly dues reminder](#11-monthly-dues-reminder)
+11. [Dues reminder](#11-dues-reminder)
 
 ---
 
@@ -285,6 +285,9 @@ sequenceDiagram
 
 Only when `LIBRARY_MONTHLY_FEE` is above 0. Admins never pay.
 
+Each student's month runs from the day they joined (`joinedOn`, entered at registration):
+joined **17 Jul** → pays for 17 Jul–16 Aug, the next fee is due on **17 Aug**, then 17 Sep, and so on.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -294,39 +297,44 @@ sequenceDiagram
     participant M as MembershipService
     participant DB as MySQL
 
+    L->>API: GET /users/membership/pending
+    API->>M: pendingFees()
+    M-->>L: [{name: Asha, dueSince: 2026-08-17, daysOverdue: 34, amountDue: 200}, ...]
     L->>API: GET /users/{id}/membership
-    API->>M: membershipOfUser(id)
-    M->>DB: paid months of the student
-    M-->>L: {monthlyFee: 100, dueMonths: [2026-11, 2026-12], amountDue: 200, paidUntil: 2026-10}
+    M-->>L: {joinedOn: 2026-07-17, duePeriods: [17 Aug–16 Sep, 17 Sep–16 Oct], amountDue: 200}
     St->>L: pays ₹300 cash (two due months + one in advance)
     L->>API: POST /users/{id}/membership/collect {months: 3}
     API->>M: collect(id, 3)
     M->>DB: SELECT user FOR UPDATE
-    M->>DB: INSERT membership_payment for 2026-11, 2026-12, 2027-01
-    M-->>L: {amountCollected: 300, monthsPaid: [...], collectedBy, paidUntil: 2027-01}
+    M->>DB: INSERT membership_fee_payment for 17 Aug, 17 Sep, 17 Oct
+    M-->>L: {amountCollected: 300, paidUntil: 2026-11-16, nextDueDate: 2026-11-17}
 ```
 
-- Months owed start at the month the account was created (never before `LIBRARY_FEE_START_MONTH`).
-- The oldest unpaid months are paid first. At most 12 months can be paid in advance.
+- The oldest unpaid month is paid first. At most 12 months can be paid in advance.
 - Without a body, `collect` takes exactly what is due now.
+- Joined on the 31st: the fee falls due on the last day of shorter months (28 Feb, 30 Apr), then on the 31st again.
+- The joining date can be corrected (`PUT /users/{id}/membership/joined-on`) until the first fee is collected.
 
 ---
 
-## 11. Monthly dues reminder
+## 11. Dues reminder
 
 ```mermaid
 flowchart LR
-    CRON["@Scheduled 1st of the month<br/>10:00 IST"] --> RUN["MonthlyDuesReminderService.remindAll"]
-    ADM["Librarian:<br/>POST /users/payment-reminders"] --> RUN
-    RUN --> EACH["every active student<br/>(not admins, not blocked)"]
-    EACH --> SUM["membership dues + unpaid fines"]
-    SUM -- "total is 0" --> SKIP["skip"]
-    SUM -- "total above 0" --> N["in-app notification<br/>PAYMENT_REMINDER"]
-    SUM --> E["SQS event MONTHLY_DUES"] --> W["LibraryEventsQueueWorker"] --> SES["SES email"]
-    SUM --> SMS["SMSGate SMS<br/>Rs 245 (membership Rs 200, fines Rs 45)"]
+    CRON["@Scheduled every day<br/>10:00 IST"] --> DAY["MonthlyDuesReminderService.remindDueToday"]
+    DAY --> PICK["fee unpaid and due today,<br/>or 3, 6, 9... days ago<br/>(fines only: on the 1st)"]
+    ADM["Librarian: Remind everyone now<br/>POST /users/payment-reminders"] --> ALL["remindAll: everyone who owes"]
+    PICK --> EACH["active students<br/>(not admins, not blocked)"]
+    ALL --> EACH
+    EACH --> N["in-app notification<br/>PAYMENT_REMINDER"]
+    EACH --> E["SQS event MONTHLY_DUES"] --> W["LibraryEventsQueueWorker"] --> SES["SES email"]
+    EACH --> SMS["SMSGate SMS<br/>Rs 545 (fee Rs 500 for 17 Aug - 16 Sep 2026, fines Rs 45)"]
 ```
 
+- Example: Asha's fee fell due on 17 Aug. She gets a reminder on 17, 20, 23 and 26 Aug... until the librarian
+  records the payment. The cadence comes from the dates, so nothing extra is stored.
 - One failed SMS or email does not stop the others. The result counts them:
   `{studentsChecked, studentsReminded, totalDue, emailsQueued, smsSent, smsFailed}`.
 - The SMS uses `Rs` instead of `₹` so it stays plain text (160 characters per SMS).
-- The schedule is `library.monthly-reminder.cron` (default `0 0 10 1 * *`).
+- The schedule is `library.dues-reminder.cron` (default `0 0 10 * * *`) and the gap is
+  `library.dues-reminder.every-days` (default 3).

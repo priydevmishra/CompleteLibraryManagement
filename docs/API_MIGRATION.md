@@ -259,11 +259,15 @@ These endpoints are new, so the frontend has no old URL to replace. Full details
    - `429`: too many wrong codes, start again from step 1.
 
 **Membership (only when the library sets a monthly fee)**
+- Each student's month runs from their joining date (joined 17 Jul → 17 Jul–16 Aug, next fee due 17 Aug).
 - Student: `GET /api/v1/users/me/membership`. Hide the card when `paysMembership` is false. Show `amountDue`,
-  `dueMonths` and `paidUntil`.
+  `duePeriods`, `dueSince` and `nextDueDate`.
 - Librarian, on the student's page: `GET /api/v1/users/{id}/membership`, and a "Collect" button that calls
   `POST /api/v1/users/{id}/membership/collect` with no body (everything due) or `{months: N}` (N months,
-  oldest first, the rest in advance).
-- Librarian, optional: a "Send payment reminders now" button → `POST /api/v1/users/payment-reminders`. Show
-  the counts it returns. The same job also runs by itself on the 1st of every month.
+  oldest first, the rest in advance). While `canChangeJoinedOn` is true, the joining date can be corrected with
+  `PUT /api/v1/users/{id}/membership/joined-on`.
+- Librarian dashboard: `GET /api/v1/users/membership/pending` lists everyone whose fee is unpaid.
+- Registration form: send `joinedOn` (`yyyy-MM-dd`) with the student's details; it defaults to today.
+- Librarian, optional: a "Remind everyone now" button → `POST /api/v1/users/payment-reminders`. Show
+  the counts it returns. A daily job also reminds each student on their fee date and every 3 days after it.
 - Notifications of type `PAYMENT_REMINDER` can appear in the notification list.

@@ -11,6 +11,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -50,10 +51,14 @@ public class User implements UserDetails {
 
     private String password;
 
-    // when the account was created; membership fees are due from this month on (null for accounts made before)
+    // when the account was created (null for accounts made before this column existed)
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;
+
+    // first day of the student's own monthly fee cycle: joined 17 Jul -> pays for 17 Jul-16 Aug, then 17 Aug-16 Sep...
+    // Set by the librarian at registration (default: that day). null = use the day the account was created.
+    private LocalDate joinedOn;
     private boolean locked = false;
 
     @ElementCollection(fetch = FetchType.EAGER)

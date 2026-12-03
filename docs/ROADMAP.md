@@ -12,13 +12,13 @@ Items marked **(good first issue)** are small and self-contained, good for new c
 | Catalogue | Books and categories CRUD with S3 images, search and filters, paging, trending, recent, similar, low stock, stock adjustment |
 | Circulation | Issue and return with row locks, 14-day loans, one copy per book, history filters for students and admins |
 | Fines | ₹5/day, ₹500 borrowing cap (counts running fines), cash collection per record or all at once, audit (who and when) |
-| Membership | Optional monthly fee (`LIBRARY_MONTHLY_FEE`), cash collection by month (oldest first, up to 12 months ahead), one row per paid month |
+| Membership | Optional monthly fee (`LIBRARY_MONTHLY_FEE`) counted from each student's joining date, "Fees pending" dashboard list, cash collection (oldest first, up to 12 months ahead), one row per paid month |
 | Password reset | Forgot password with an SMS OTP to the verified mobile, 30 s cooldown, 5 sends, 5 wrong codes, security SMS afterwards |
 | Notifications | In-app notifications, unread count, read and delete, admin messages, daily 09:00 reminders |
-| Email | SQS + SES worker for issue, return and monthly-dues emails, published after commit |
-| Monthly dues reminder | On the 1st at 10:00: membership fee + unpaid fines, by email (SES), SMS (SMSGate) and in-app. Admins can also run it now |
-| SMS | SMSGate (Android phone) for the onboarding OTP, temporary password, password-reset OTP and monthly dues |
-| Quality | Single error format, about 261 automated tests, `/api/v1` URL clean-up, Swagger |
+| Email | SQS + SES worker for issue, return and dues-reminder emails, published after commit |
+| Dues reminder | Daily at 10:00: unpaid fee on its due date and every 3 days after (fines only: on the 1st), by email (SES), SMS (SMSGate) and in-app. Admins can also remind everyone now |
+| SMS | SMSGate (Android phone) for the onboarding OTP, temporary password, password-reset OTP and fee reminders |
+| Quality | Single error format, about 280 automated tests, `/api/v1` URL clean-up, Swagger |
 
 ---
 

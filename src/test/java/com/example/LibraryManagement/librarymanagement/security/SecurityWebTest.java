@@ -238,6 +238,9 @@ class SecurityWebTest {
         void cannotCollectMembershipOrSendPaymentReminders() throws Exception {
             mvc.perform(get("/api/v1/users/" + USER_5 + "/membership")).andExpect(status().isForbidden());
             mvc.perform(post("/api/v1/users/" + USER_5 + "/membership/collect")).andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/users/membership/pending")).andExpect(status().isForbidden());
+            mvc.perform(put("/api/v1/users/" + USER_5 + "/membership/joined-on").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"joinedOn\":\"2026-07-17\"}")).andExpect(status().isForbidden());
             mvc.perform(post("/api/v1/users/payment-reminders")).andExpect(status().isForbidden());
             verifyNoInteractions(membershipService, monthlyDuesReminderService);
         }
@@ -361,6 +364,19 @@ class SecurityWebTest {
     @Nested
     @WithMockUser(username = "admin@test.local", roles = {"ADMIN", "USER"})
     class AdminUser {
+
+        @Test
+        void canSeePendingFeesAndCorrectAJoiningDate() throws Exception {
+            when(membershipService.pendingFees()).thenReturn(Map.of("count", 2));
+            mvc.perform(get("/api/v1/users/membership/pending"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(2));
+
+            when(membershipService.changeJoinedOn(USER_5, java.time.LocalDate.of(2026, 7, 17)))
+                    .thenReturn(Map.of("joinedOn", "2026-07-17"));
+            mvc.perform(put("/api/v1/users/" + USER_5 + "/membership/joined-on").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"joinedOn\":\"2026-07-17\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.joinedOn").value("2026-07-17"));
+        }
 
         @Test
         void canCollectMembershipAndSendPaymentReminders() throws Exception {

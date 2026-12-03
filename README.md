@@ -2,7 +2,7 @@
 
 A production-style REST backend for **small libraries** (school, college, coaching-centre or community libraries).
 The librarian manages books, categories and students. Students borrow and return books, see their fines, get email
-receipts, in-app due-date reminders and a monthly dues reminder by email and SMS.
+receipts, in-app due-date reminders and fee reminders by email and SMS.
 
 Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS, SES)**.
 
@@ -38,8 +38,10 @@ Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS
   reminders (in-app notifications) to one student or to everyone.
 - **Fines.** Students pay ₹5 per late day in **cash at the counter**. The librarian marks a fine as collected,
   and the system records **who** collected it and **when**.
-- **Membership fee (optional).** Set a monthly fee and collect it in cash, month by month or in advance. On
-  the 1st of every month, students who owe a fee or fines get an email, an SMS and an in-app reminder.
+- **Membership fee (optional).** Set a monthly fee and collect it in cash, month by month or in advance. Each
+  student's month runs from their own joining date (joined 17 Jul → next fee due 17 Aug). The dashboard lists
+  everyone who hasn't paid, and a daily job reminds them by email, SMS and in-app on the due date, then every
+  3 days until they pay.
 - **Users.** Search, block or unblock, delete and change avatars. Create other admins.
 
 ### For the student (role `USER`)
@@ -66,7 +68,7 @@ Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS
 | OTP storage | Redis with a TTL, attempt limits, resend cooldown and constant-time comparison |
 | IDs | User IDs are **UUIDs** (not guessable). Catalogue IDs are numeric |
 | Errors | One JSON error shape everywhere: `{timestamp, status, error, message, path}` |
-| SMS | Onboarding OTP, temporary password, password-reset OTP and monthly dues sent through **SMSGate** (an Android phone acting as an SMS gateway) |
+| SMS | Onboarding OTP, temporary password, password-reset OTP and fee reminders sent through **SMSGate** (an Android phone acting as an SMS gateway) |
 
 ---
 
@@ -98,7 +100,7 @@ flowchart LR
         F["Security filter chain<br/>JWT filter → password-change filter"] --> C["Controllers<br/>/api/v1/**"]
         C --> S["Services<br/>(business rules, transactions)"]
         S --> R["Repositories<br/>(Spring Data JPA)"]
-        W["Background workers<br/>SQS poller + daily and monthly reminder jobs"]
+        W["Background workers<br/>SQS poller + daily reminder jobs"]
     end
 
     R --> DB[("MySQL")]
@@ -164,7 +166,6 @@ the git-ignored `local-secrets.properties` (see `local-secrets.example.propertie
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_MOBILE` | first run | First librarian account |
 | `SMSGATE_USERNAME`, `SMSGATE_PASSWORD` | for SMS | Credentials from the SMSGate app (onboarding, password reset, dues) |
 | `LIBRARY_MONTHLY_FEE` | no (`0` = off) | Monthly membership fee in ₹ |
-| `LIBRARY_FEE_START_MONTH` | no | `yyyy-MM`. No fees are owed for months before this one |
 
 Business rules are plain properties, so a library can tune them without changing code:
 
@@ -176,7 +177,8 @@ library.reminders.cron=0 0 9 * * * # daily due-date reminders
 library.reminders.zone=Asia/Kolkata
 library.name=${LIBRARY_NAME:City Library}  # used in emails and SMS
 library.membership.monthly-fee=${LIBRARY_MONTHLY_FEE:0}  # 0 = no membership fee
-library.monthly-reminder.cron=0 0 10 1 * *  # 1st of the month, 10:00
+library.dues-reminder.cron=0 0 10 * * *  # every day at 10:00: fees due today or 3, 6, 9... days ago
+library.dues-reminder.every-days=3
 ```
 
 ---

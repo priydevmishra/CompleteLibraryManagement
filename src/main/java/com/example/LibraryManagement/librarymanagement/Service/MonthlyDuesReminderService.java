@@ -13,18 +13,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
+import java.util.function.BiPredicate;
 
 /**
- * Once a month (1st of the month, 10:00 IST by default) every student who owes money gets:
- *  - an email (SES, through the SQS queue),
- *  - an SMS (SMSGate),
- *  - an in-app notification,
+ * Dues reminders: an email (SES, through the SQS queue), an SMS (SMSGate) and an in-app notification
  * with the unpaid membership fee and the outstanding fine (unpaid + still growing on overdue books).
+ *
+ * Runs every morning (10:00 IST by default) and reminds:
+ *  - a student whose membership fee is unpaid on the day it falls due, then every 3rd day until they pay
+ *    (library.dues-reminder.every-days). Every student has their own due day, counted from their joining date;
+ *  - a student who owes only fines on the 1st of the month.
+ * The admin's "Send now" button reminds everybody who owes anything, straight away.
  * Students who owe nothing, blocked students and admins get nothing.
  */
 @Slf4j
@@ -41,11 +45,17 @@ public class MonthlyDuesReminderService {
     private final EmailQueuePublisher emailQueuePublisher;
     private final SmsService smsService;
     private final String libraryName;
+    private final int everyDays;
 
     public MonthlyDuesReminderService(UserRepository userRepository, NotificationRepository notificationRepository,
                                       MembershipService membershipService, FineService fineService,
                                       EmailQueuePublisher emailQueuePublisher, SmsService smsService,
-                                      @Value("${library.name:City Library}") String libraryName) {
+                                      @Value("${library.name:City Library}") String libraryName,
+                                      @Value("${library.dues-reminder.every-days:3}") int everyDays) {
+        if (everyDays < 1) {
+            throw new IllegalStateException("library.dues-reminder.every-days must be at least 1");
+        }
+        this.everyDays = everyDays;
         this.userRepository = userRepository;
         this.notificationRepository = notificationRepository;
         this.membershipService = membershipService;
@@ -55,16 +65,42 @@ public class MonthlyDuesReminderService {
         this.libraryName = libraryName;
     }
 
-    @Scheduled(cron = "${library.monthly-reminder.cron:0 0 10 1 * *}", zone = "${library.reminders.zone:Asia/Kolkata}")
+    // The transaction must be declared here too: calling remindDueToday() from inside this class skips
+    // Spring's proxy, so its own @Transactional would not apply (and lazy loading would fail).
+    @Scheduled(cron = "${library.dues-reminder.cron:0 0 10 * * *}", zone = "${library.reminders.zone:Asia/Kolkata}")
+    @Transactional
+    @CacheEvict(value = {"notifications", "unreadCount"}, allEntries = true)
     public void scheduledRun() {
-        Map<String, Object> result = remindAll();
-        log.info("Monthly dues reminder finished: {}", result);
+        Map<String, Object> result = remindDueToday();
+        log.info("Daily dues reminder finished: {}", result);
     }
 
-    /** Runs the reminder now (also used by the admin endpoint). */
+    /** The daily run: only the students whose reminder day is today (see the class comment). */
+    @Transactional
+    @CacheEvict(value = {"notifications", "unreadCount"}, allEntries = true)
+    public Map<String, Object> remindDueToday() {
+        LocalDate today = membershipService.today();
+        return remind((fee, fine) -> fee.amount() > 0
+                ? isReminderDay(fee, today)
+                : fine > 0 && today.getDayOfMonth() == 1);
+    }
+
+    /** "Send now" on the admin dashboard: everybody who owes anything, right away. */
     @Transactional
     @CacheEvict(value = {"notifications", "unreadCount"}, allEntries = true)
     public Map<String, Object> remindAll() {
+        return remind((fee, fine) -> fee.amount() + fine > 0);
+    }
+
+    /** On the day the fee fell due, then every {@code everyDays} days after it. */
+    boolean isReminderDay(MembershipService.Dues fee, LocalDate today) {
+        return fee.dueSince()
+                .map(since -> ChronoUnit.DAYS.between(since, today))
+                .filter(days -> days >= 0 && days % everyDays == 0)
+                .isPresent();
+    }
+
+    private Map<String, Object> remind(BiPredicate<MembershipService.Dues, Long> shouldRemind) {
         int checked = 0, reminded = 0, emails = 0, sms = 0, smsFailed = 0;
         long totalDue = 0;
 
@@ -74,7 +110,7 @@ public class MonthlyDuesReminderService {
 
             MembershipService.Dues fee = membershipService.duesOf(user);
             long fine = fineService.outstandingFine(user);
-            if (fee.amount() + fine == 0) continue;
+            if (fee.amount() + fine == 0 || !shouldRemind.test(fee, fine)) continue;
 
             reminded++;
             totalDue += fee.amount() + fine;
@@ -88,13 +124,13 @@ public class MonthlyDuesReminderService {
                     sms++;
                 } else {
                     smsFailed++;
-                    log.warn("Monthly dues SMS not sent to {}", MobileNumber.mask(user.getMobileNumber()));
+                    log.warn("Dues SMS not sent to {}", MobileNumber.mask(user.getMobileNumber()));
                 }
             }
         }
 
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("month", membershipService.currentMonth().toString());
+        result.put("date", membershipService.today().toString());
         result.put("studentsChecked", checked);
         result.put("studentsReminded", reminded);
         result.put("totalDue", totalDue);
@@ -107,8 +143,7 @@ public class MonthlyDuesReminderService {
     // ---------------------------------------------------------------- message texts
 
     String subject() {
-        return libraryName + ": your dues for "
-                + membershipService.currentMonth().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH));
+        return libraryName + ": your library dues";
     }
 
     /** Plain ASCII ("Rs", not "₹") keeps the SMS in the cheap 160-character GSM encoding. */
@@ -116,8 +151,8 @@ public class MonthlyDuesReminderService {
         StringBuilder sb = new StringBuilder(libraryName).append(": Dear ").append(firstName(user))
                 .append(", you owe Rs ").append(fee.amount() + fine).append(" (");
         if (fee.amount() > 0) {
-            sb.append("membership Rs ").append(fee.amount()).append(" for ")
-              .append(MembershipService.describe(fee.months()));
+            sb.append("fee Rs ").append(fee.amount()).append(" for ")
+              .append(MembershipService.describe(fee.periods()));
         }
         if (fee.amount() > 0 && fine > 0) sb.append(", ");
         if (fine > 0) sb.append("fines Rs ").append(fine);
@@ -127,7 +162,7 @@ public class MonthlyDuesReminderService {
     String emailBody(User user, MembershipService.Dues fee, long fine) {
         StringBuilder rows = new StringBuilder();
         if (fee.amount() > 0) {
-            rows.append(row("Membership fee (" + MembershipService.describe(fee.months()) + ")", fee.amount()));
+            rows.append(row("Membership fee (" + MembershipService.describe(fee.periods()) + ")", fee.amount()));
         }
         if (fine > 0) {
             rows.append(row("Late-return fines", fine));
@@ -141,7 +176,7 @@ public class MonthlyDuesReminderService {
                 <div style="max-width:600px; margin:0 auto; background:#ffffff; padding:20px; border-radius:10px;">
                   <h1 style="color:#0b66d1; font-size:22px; margin:0 0 15px 0;">Your library dues</h1>
                   <p>Hello %s,</p>
-                  <p>This is your monthly reminder from %s. You currently owe:</p>
+                  <p>This is a reminder from %s. You currently owe:</p>
                   <table style="border-collapse:collapse; width:100%%;">%s</table>
                   <p>Please pay in cash at the library counter. Fines on books that are still overdue keep growing
                      until the books are returned.</p>

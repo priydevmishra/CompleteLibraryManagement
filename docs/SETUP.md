@@ -49,8 +49,7 @@ Fill in at least these:
 | `BOOTSTRAP_ADMIN_EMAIL` | the first librarian's email |
 | `BOOTSTRAP_ADMIN_PASSWORD` | must pass the password policy (e.g. `Shelf#Keeper2026`) |
 | `BOOTSTRAP_ADMIN_MOBILE` | optional, e.g. `9876543210` |
-| `LIBRARY_MONTHLY_FEE` | optional monthly membership fee in ₹, e.g. `100`. Leave empty or `0` for no fee |
-| `LIBRARY_FEE_START_MONTH` | optional, e.g. `2026-12`. Students who joined earlier owe fees only from this month |
+| `LIBRARY_MONTHLY_FEE` | optional monthly membership fee in ₹, e.g. `100`. Leave empty or `0` for no fee. Each student pays from their own joining date |
 
 In production, set the same names as **environment variables** instead of using the file.
 
@@ -96,9 +95,9 @@ Without AWS the app still runs. Image uploads and emails fail with a logged erro
 3. Keep the phone charged and online. Start the app, log in as admin and call `POST /api/sms/test` with your
    own number to check it.
 
-SMS is used for the onboarding OTP and temporary password, the forgot-password code and the monthly dues
+SMS is used for the onboarding OTP and temporary password, the forgot-password code and the dues
 reminder. Without these credentials, student registration answers `503 Could not send the OTP SMS`, password
-resets send nothing, and the monthly reminder counts every SMS as failed (emails and in-app reminders still go
+resets send nothing, and the dues reminder counts every SMS as failed (emails and in-app reminders still go
 out).
 
 ## 7. Tests
@@ -107,7 +106,7 @@ out).
 ./mvnw test
 ```
 
-No MySQL, Redis or AWS is needed. Expect about 261 tests: all pass and 1 is skipped (the full-context smoke test).
+No MySQL, Redis or AWS is needed. Expect about 280 tests: all pass and 1 is skipped (the full-context smoke test).
 
 ## 8. Production checklist
 
@@ -118,7 +117,7 @@ No MySQL, Redis or AWS is needed. Expect about 261 tests: all pass and 1 is skip
 - [ ] Redis with a password, not reachable from the internet
 - [ ] SQS dead-letter queues configured
 - [ ] Daily MySQL backups (`mysqldump`), stored outside the server
-- [ ] One app instance, or add ShedLock before running several (the daily and monthly reminder jobs)
+- [ ] One app instance, or add ShedLock before running several (the daily reminder jobs)
 
 ## 9. Troubleshooting
 

@@ -12,8 +12,9 @@ A 15-minute revision sheet for interviews. Read it top to bottom the night befor
 > calculated automatically and collected in cash with an audit trail. It uses JWT security with a Redis
 > blacklist for logout, MySQL with row-level locking so two people can't take the last copy, Redis caching,
 > and AWS: S3 for images, and SQS with SES for emails sent asynchronously after the transaction commits.
-> Students who owe a membership fee or fines get a monthly email and SMS, and can
-> reset a forgotten password with an SMS code. It has about 260 automated tests."
+> Each student's monthly fee falls due on their own joining date, and unpaid students get an email and SMS
+> on that day and every 3 days after. They can
+> reset a forgotten password with an SMS code. It has about 280 automated tests."
 
 ## 2. Resume bullets (pick 3–4)
 
@@ -30,7 +31,8 @@ A 15-minute revision sheet for interviews. Read it top to bottom the night befor
 - Cut read latency with **Redis caching** and targeted cache eviction. Images are stored on **S3**.
 - Integrated **SMSGate** (an Android phone as an SMS gateway) through Spring `RestClient` for OTP-verified
   student onboarding, with no per-SMS fees or DLT registration.
-- Added a **monthly dues reminder** (scheduled job: membership fee + unpaid fines by SES email, SMS and in-app)
+- Built **per-student billing cycles** (a month runs from the joining date; month-end dates handled) with a
+  **daily dues reminder** that texts on the due date and every 3rd day after, computed from dates (no extra state)
   and an **SMS-OTP forgot-password** flow that does not reveal which emails have accounts.
 - Wrote **~260 tests**: JUnit 5 and Mockito for business rules, `@WebMvcTest` for the security matrix,
   `@DataJpaTest` for queries, `MockRestServiceServer` for the HTTP client.
@@ -61,9 +63,9 @@ later.
 | Password | 8–64 characters, upper, lower, digit, symbol, no common words |
 | Cache TTL | 5 min |
 | Password-reset OTP | 6 digits, valid 10 min, resend after 30 s, max 5 sends, max 5 wrong tries |
-| Reminder jobs | due-date: 09:00 IST daily · dues: 10:00 IST on the 1st |
-| Membership fee | `LIBRARY_MONTHLY_FEE` (0 = off), oldest months paid first, up to 12 months in advance |
-| Tests | ~261 |
+| Reminder jobs | due-date: 09:00 IST daily · fees: 10:00 IST daily (due date, then every 3 days) |
+| Membership fee | `LIBRARY_MONTHLY_FEE` (0 = off), month counted from each student's joining date, oldest month paid first, up to 12 months in advance |
+| Tests | ~282 |
 
 ## 5. Deep dives you should be able to explain
 
@@ -159,6 +161,6 @@ These tests now guard a real bug found in review: `@PreAuthorize` was silently i
 
 - The schema is managed by Hibernate `ddl-auto=update`, not Flyway yet.
 - The scheduler is not cluster-safe (ShedLock pending).
-- Due-date reminders are in-app only (the monthly dues reminder does send email and SMS).
+- Due-date reminders are in-app only (the fee reminder does send email and SMS).
 - A password reset does not log out sessions that are already open.
 - The frontend has not adopted the new APIs yet.

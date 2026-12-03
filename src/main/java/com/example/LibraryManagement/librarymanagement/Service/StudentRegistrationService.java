@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -53,7 +54,8 @@ public class StudentRegistrationService {
 
     /** What waits in Redis between step 1 and step 2. */
     record Pending(String name, String email, String mobileNumber, String otp,
-                   int wrongAttempts, int sends, long lastSentEpochSecond, String createdBy) {
+                   int wrongAttempts, int sends, long lastSentEpochSecond, String createdBy,
+                   String joinedOn) {   // yyyy-MM-dd (kept as text so the Redis JSON needs no date module)
     }
 
     private final UserRepository userRepository;
@@ -62,10 +64,13 @@ public class StudentRegistrationService {
     private final ObjectMapper objectMapper;
     private final SmsService smsService;
     private final String libraryName;
+    private final MembershipService membershipService;
 
     public StudentRegistrationService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                                       StringRedisTemplate redis, ObjectMapper objectMapper, SmsService smsService,
-                                      @Value("${library.name:City Library}") String libraryName) {
+                                      @Value("${library.name:City Library}") String libraryName,
+                                      MembershipService membershipService) {
+        this.membershipService = membershipService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.redis = redis;
@@ -89,12 +94,13 @@ public class StudentRegistrationService {
             throw new BadRequestException("Enter a valid email address");
         }
         String mobile = MobileNumber.normalize(request.getMobileNumber());
+        String joinedOn = membershipService.validJoinedOn(request.getJoinedOn()).toString();
         checkNotTaken(email, mobile);
 
         String id = UUID.randomUUID().toString();
         String otp = OtpCode.generate();
         String admin = SecurityContextHolder.getContext().getAuthentication().getName();
-        Pending pending = new Pending(name, email, mobile, otp, 0, 1, Instant.now().getEpochSecond(), admin);
+        Pending pending = new Pending(name, email, mobile, otp, 0, 1, Instant.now().getEpochSecond(), admin, joinedOn);
         save(id, pending, OTP_VALID);
 
         try {
@@ -129,7 +135,7 @@ public class StudentRegistrationService {
 
         String otp = OtpCode.generate();
         Pending updated = new Pending(p.name(), p.email(), p.mobileNumber(), otp, 0, p.sends() + 1,
-                Instant.now().getEpochSecond(), p.createdBy());
+                Instant.now().getEpochSecond(), p.createdBy(), p.joinedOn());
         save(registrationId, updated, OTP_VALID);   // a new code gets a fresh 10 minutes
 
         try {
@@ -157,7 +163,7 @@ public class StudentRegistrationService {
             int wrong = p.wrongAttempts() + 1;
             Long ttl = redis.getExpire(key);
             save(registrationId, new Pending(p.name(), p.email(), p.mobileNumber(), p.otp(), wrong, p.sends(),
-                    p.lastSentEpochSecond(), p.createdBy()), Duration.ofSeconds(ttl == null || ttl < 1 ? 1 : ttl));
+                    p.lastSentEpochSecond(), p.createdBy(), p.joinedOn()), Duration.ofSeconds(ttl == null || ttl < 1 ? 1 : ttl));
             int left = MAX_WRONG_ATTEMPTS - wrong;
             throw new BadRequestException(left > 0
                     ? "Wrong OTP. " + left + " attempt(s) left."
@@ -176,6 +182,8 @@ public class StudentRegistrationService {
         user.setEmail(p.email());
         user.setMobileNumber(p.mobileNumber());
         user.setMobileVerified(true);
+        // registrations started before joinedOn existed (or an empty value) start today
+        user.setJoinedOn(p.joinedOn() == null ? membershipService.today() : LocalDate.parse(p.joinedOn()));
         user.setMustChangePassword(true);
         user.setRoles(Set.of("ROLE_USER"));
         user.setPassword(passwordEncoder.encode(temporaryPassword));

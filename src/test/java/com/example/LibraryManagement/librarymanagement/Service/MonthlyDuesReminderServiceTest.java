@@ -14,7 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.time.YearMonth;
+import java.time.LocalDate;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
@@ -25,7 +25,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class MonthlyDuesReminderServiceTest {
 
-    private static final YearMonth DEC = YearMonth.of(2026, 12);
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 3);
 
     @Mock private UserRepository userRepository;
     @Mock private NotificationRepository notificationRepository;
@@ -39,8 +39,8 @@ class MonthlyDuesReminderServiceTest {
     @BeforeEach
     void setUp() {
         service = new MonthlyDuesReminderService(userRepository, notificationRepository, membershipService,
-                fineService, emailQueuePublisher, smsService, "Test Library");
-        when(membershipService.currentMonth()).thenReturn(DEC);
+                fineService, emailQueuePublisher, smsService, "Test Library", 3);
+        when(membershipService.today()).thenReturn(TODAY);
         when(membershipService.duesOf(any())).thenReturn(MembershipService.Dues.NONE);
         when(emailQueuePublisher.publish(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         when(smsService.sendSms(anyString(), anyString()))
@@ -51,8 +51,7 @@ class MonthlyDuesReminderServiceTest {
     void studentOwingFeeAndFineGetsEmailSmsAndNotification() {
         User asha = student("Asha Rao", "+919876543210");
         when(userRepository.findAll()).thenReturn(List.of(asha));
-        when(membershipService.duesOf(asha)).thenReturn(
-                new MembershipService.Dues(List.of(YearMonth.of(2026, 11), DEC), 200));
+        when(membershipService.duesOf(asha)).thenReturn(feeDueSince(LocalDate.of(2026, 10, 17), 2));
         when(fineService.outstandingFine(asha)).thenReturn(45L);
 
         Map<String, Object> result = service.remindAll();
@@ -63,13 +62,13 @@ class MonthlyDuesReminderServiceTest {
         ArgumentCaptor<String> sms = ArgumentCaptor.forClass(String.class);
         verify(smsService).sendSms(eq("+919876543210"), sms.capture());
         assertThat(sms.getValue())
-                .isEqualTo("Test Library: Dear Asha, you owe Rs 245 (membership Rs 200 for Nov 2026 - Dec 2026,"
+                .isEqualTo("Test Library: Dear Asha, you owe Rs 245 (fee Rs 200 for 17 Oct - 16 Dec 2026,"
                         + " fines Rs 45). Please pay at the library counter.")
                 .matches("\\p{ASCII}+");          // plain GSM text: cheaper and 160 characters per SMS
 
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
         verify(emailQueuePublisher).publish(eq("MONTHLY_DUES"), eq("asha@test.local"),
-                eq("Test Library: your dues for December 2026"), html.capture());
+                eq("Test Library: your library dues"), html.capture());
         assertThat(html.getValue()).contains("Hello Asha Rao", "₹200", "₹45", "₹245");
 
         ArgumentCaptor<Notification> n = ArgumentCaptor.forClass(Notification.class);
@@ -124,9 +123,67 @@ class MonthlyDuesReminderServiceTest {
     }
 
     @Test
+    void dailyRunRemindsOnTheDueDayThenEveryThirdDay() {
+        Map<Integer, User> byDaysOverdue = new LinkedHashMap<>();
+        for (int days = 0; days <= 7; days++) {
+            User u = student("S" + days, "+91980000010" + days);
+            when(membershipService.duesOf(u)).thenReturn(feeDueSince(TODAY.minusDays(days), 1));
+            byDaysOverdue.put(days, u);
+        }
+        when(userRepository.findAll()).thenReturn(new ArrayList<>(byDaysOverdue.values()));
+        when(fineService.outstandingFine(any())).thenReturn(0L);
+
+        Map<String, Object> result = service.remindDueToday();
+
+        assertThat(result).containsEntry("studentsReminded", 3).containsEntry("date", "2026-12-03");
+        for (int days : List.of(0, 3, 6)) {
+            verify(smsService).sendSms(eq(byDaysOverdue.get(days).getMobileNumber()), anyString());
+        }
+        verify(smsService, times(3)).sendSms(anyString(), anyString());
+    }
+
+    @Test
+    void dailyRunSendsFineOnlyRemindersOnTheFirstOfTheMonth() {
+        User ravi = student("Ravi", "+919811111111");
+        when(userRepository.findAll()).thenReturn(List.of(ravi));
+        when(fineService.outstandingFine(ravi)).thenReturn(30L);
+
+        assertThat(service.remindDueToday()).containsEntry("studentsReminded", 0);   // 3 Dec
+
+        when(membershipService.today()).thenReturn(LocalDate.of(2027, 1, 1));
+        assertThat(service.remindDueToday()).containsEntry("studentsReminded", 1);
+    }
+
+    @Test
+    void sendNowRemindsEveryoneWhoOwesWhateverTheDay() {
+        User u = student("Meena", "+919800000009");
+        when(userRepository.findAll()).thenReturn(List.of(u));
+        when(membershipService.duesOf(u)).thenReturn(feeDueSince(TODAY.minusDays(1), 1));   // not a reminder day
+
+        assertThat(service.remindDueToday()).containsEntry("studentsReminded", 0);
+        assertThat(service.remindAll()).containsEntry("studentsReminded", 1);
+    }
+
+    @Test
+    void reminderIntervalMustBePositive() {
+        assertThatThrownBy(() -> new MonthlyDuesReminderService(userRepository, notificationRepository,
+                membershipService, fineService, emailQueuePublisher, smsService, "Test Library", 0))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void namesAreEscapedInTheEmail() {
         User evil = student("<script>x</script>", null);
         assertThat(service.emailBody(evil, MembershipService.Dues.NONE, 10)).doesNotContain("<script>");
+    }
+
+    /** {@code count} consecutive unpaid periods of ₹100, the oldest starting on {@code since}. */
+    private static MembershipService.Dues feeDueSince(LocalDate since, int count) {
+        List<MembershipService.Period> periods = new ArrayList<>();
+        for (int n = 0; n < count; n++) {
+            periods.add(new MembershipService.Period(since.plusMonths(n), since.plusMonths(n + 1L).minusDays(1)));
+        }
+        return new MembershipService.Dues(periods, 100L * count);
     }
 
     private static User student(String name, String mobile) {

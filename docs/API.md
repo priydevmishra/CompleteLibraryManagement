@@ -42,7 +42,7 @@ valid until they expire.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| POST | `` | `{name, email, mobileNumber}` | `202 {registrationId, mobileNumber (masked), expiresInSeconds: 600, resendAfterSeconds: 30}` · `409` email or mobile taken · `503` SMS failed |
+| POST | `` | `{name, email, mobileNumber, joinedOn?}` (`joinedOn` = `yyyy-MM-dd`, default today, at most a year back) | `202 {registrationId, mobileNumber (masked), expiresInSeconds: 600, resendAfterSeconds: 30}` · `409` email or mobile taken · `503` SMS failed |
 | POST | `/{registrationId}/resend-otp` | none | `200` · `429` cooldown (30 s) or more than 5 sends |
 | POST | `/{registrationId}/verify` | `{otp}` | `201 {userId, name, email, mobileNumber, temporaryPassword, smsSent}` · `400` wrong code (N left) · `404` expired · `409` already completed · `429` 5 wrong codes |
 
@@ -74,10 +74,12 @@ valid until they expire.
 | PUT | `/{id}/block` | 🛡️ | none | `{success, message}`. A blocked user cannot log in |
 | PUT | `/{id}/unblock` | 🛡️ | none | `{success, message}` |
 | DELETE | `/{id}` | 🛡️ | none | `{success, message}` |
-| GET | `/me/membership` | 👤 | none | `{monthlyFee, paysMembership, billingStartMonth, dueMonths: ["2026-11", ...], amountDue, paidUntil, payments: [...]}` |
+| GET | `/me/membership` | 👤 | none | `{monthlyFee, paysMembership, joinedOn, currentPeriod: {start, end}, duePeriods: [{start, end}], amountDue, dueSince, daysOverdue, nextDueDate, paidUntil, canChangeJoinedOn, payments: [{periodStart, periodEnd, amount, paidAt, collectedBy}]}`. Each student's month runs from their joining date (joined 17 Jul → 17 Jul–16 Aug, next fee due 17 Aug) |
 | GET | `/{id}/membership` | 🛡️ | UUID | same shape as `/me/membership` |
-| POST | `/{id}/membership/collect` | 🛡️ | optional `{months}` | `{success, message, amountCollected, monthsPaid, collectedBy, collectedAt, paidUntil}`. Without a body, every month due now is collected. With `months`, the oldest due months are paid first and the rest in advance (at most 12 ahead) · `400` admin, `months < 1` or too many · `409` fee is off or nothing is due |
-| POST | `/payment-reminders` | 🛡️ | none | sends the monthly dues email + SMS + notification now: `{month, studentsChecked, studentsReminded, totalDue, emailsQueued, smsSent, smsFailed}` |
+| GET | `/membership/pending` | 🛡️ | none | the "Fees pending" list for the dashboard: `{date, monthlyFee, count, totalDue, students: [{userId, name, email, mobileNumber, blocked, periodsDue, amountDue, dueSince, daysOverdue}]}`, longest-waiting first |
+| PUT | `/{id}/membership/joined-on` | 🛡️ | `{joinedOn: "2026-07-17"}` | corrects the day the fee cycle starts, returns the new membership summary · `400` future date, more than a year ago, or an admin · `409` a fee was already collected |
+| POST | `/{id}/membership/collect` | 🛡️ | optional `{months}` | `{success, message, amountCollected, periodsPaid: [{start, end}], collectedBy, collectedAt, paidUntil, nextDueDate}`. Without a body, every month due now is collected. With `months`, the oldest unpaid months are paid first and the rest in advance (at most 12 ahead) · `400` admin, `months < 1` or too many · `409` fee is off or nothing is due |
+| POST | `/payment-reminders` | 🛡️ | none | sends the dues email + SMS + notification to **everyone** who owes, right now: `{date, studentsChecked, studentsReminded, totalDue, emailsQueued, smsSent, smsFailed}`. The daily job reminds each student on their fee date and every 3 days after it |
 | PUT | `/{id}/avatar` | 🛡️ | multipart: `avatar` | updated user |
 | DELETE | `/{id}/avatar` | 🛡️ | none | `{success, message}` |
 

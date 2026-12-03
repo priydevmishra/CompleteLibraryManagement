@@ -2,6 +2,7 @@ package com.example.LibraryManagement.librarymanagement.Service;
 
 import com.example.LibraryManagement.librarymanagement.DTO.RequestDTO.StudentRegistrationRequestDTO;
 import com.example.LibraryManagement.librarymanagement.Entity.User;
+import com.example.LibraryManagement.librarymanagement.Repository.MembershipPaymentRepository;
 import com.example.LibraryManagement.librarymanagement.Repository.UserRepository;
 import com.example.LibraryManagement.librarymanagement.exception.BadRequestException;
 import com.example.LibraryManagement.librarymanagement.exception.ConflictException;
@@ -26,6 +27,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -51,7 +54,8 @@ class StudentRegistrationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new StudentRegistrationService(userRepository, passwordEncoder, redis, new ObjectMapper(), sms, "Test Library");
+        service = new StudentRegistrationService(userRepository, passwordEncoder, redis, new ObjectMapper(), sms, "Test Library",
+                new MembershipService(100, "Asia/Kolkata", mock(MembershipPaymentRepository.class), userRepository));
         SecurityContextHolder.getContext().setAuthentication(
                 new TestingAuthenticationToken("librarian@test.local", null, "ROLE_ADMIN"));
 
@@ -142,6 +146,7 @@ class StudentRegistrationServiceTest {
         assertThat(student.isMobileVerified()).isTrue();
         assertThat(student.isMustChangePassword()).isTrue();
         assertThat(student.getRoles()).containsExactly("ROLE_USER");
+        assertThat(student.getJoinedOn()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Kolkata")));   // default: today
 
         String temporaryPassword = (String) body.get("temporaryPassword");
         assertThat(PasswordPolicy.problems(temporaryPassword, student.getEmail())).isEmpty();
@@ -188,6 +193,29 @@ class StudentRegistrationServiceTest {
 
         assertThatThrownBy(() -> service.verify(id, otp)).isInstanceOf(ConflictException.class);
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void joiningDateTypedByTheLibrarianIsKeptThroughTheOtpStep() {
+        LocalDate lastWeek = LocalDate.now(ZoneId.of("Asia/Kolkata")).minusDays(7);
+        StudentRegistrationRequestDTO dto = request("9876543210");
+        dto.setJoinedOn(lastWeek);
+        String id = (String) service.start(dto).get("registrationId");
+
+        service.verify(id, otpSentTo("+919876543210"));
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getJoinedOn()).isEqualTo(lastWeek);
+    }
+
+    @Test
+    void joiningDateInTheFutureIsRejectedBeforeAnyOtpIsSent() {
+        StudentRegistrationRequestDTO dto = request("9876543210");
+        dto.setJoinedOn(LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(2));
+
+        assertThatThrownBy(() -> service.start(dto)).isInstanceOf(BadRequestException.class);
+        verifyNoInteractions(sms);
     }
 
     // ---------------------------------------------------------------- helpers

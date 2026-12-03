@@ -6,6 +6,6 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 public class CollectMembershipRequestDTO {
-    /** How many months the student pays for. Leave out to collect everything that is due now. */
+    /** How many monthly periods the student pays for. Leave out to collect everything that is due now. */
     private Integer months;
 }
