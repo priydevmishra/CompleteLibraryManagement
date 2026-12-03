@@ -129,6 +129,14 @@ class SecurityWebTest {
         }
 
         @Test
+        void forgotPasswordTakesAMobileNumberInTheLoginField() throws Exception {
+            when(passwordResetService.requestReset("98765 43210")).thenReturn(Map.of("success", true));
+            mvc.perform(post("/api/v1/auth/password/forgot").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"login\":\"98765 43210\"}"))
+                    .andExpect(status().isAccepted());
+        }
+
+        @Test
         void resetPasswordIsPublic() throws Exception {
             when(passwordResetService.resetPassword("asha@test.local", "123456", "Shelf#Reader2026"))
                     .thenReturn(Map.of("success", true));

@@ -136,7 +136,10 @@ handler in `SecurityConfig`.
 ## 4. Security
 
 ### 4.1 Authentication: stateless JWT
-- `POST /api/v1/auth/login` → `AuthenticationManager` checks the email and BCrypt password → `JWTService` signs an
+- `POST /api/v1/auth/login` takes an email or a mobile number. `LoginId` turns a mobile number into the account's
+  email first; an id that matches nobody is passed on as it is, so it fails inside Spring Security exactly like a wrong
+  password (same 401, same hashing time).
+- `AuthenticationManager` checks the email and BCrypt password → `JWTService` signs an
   **HS256** token with `sub = email` and `exp = now + JWT_EXPIRATION_SECONDS`.
 - The secret (`JWT_SECRET`) must be **at least 32 bytes**. The app refuses to start otherwise (see `JWTService`).
 - Every request goes through `JWTAuthenticationFilter`, which validates the token, rejects blacklisted tokens and

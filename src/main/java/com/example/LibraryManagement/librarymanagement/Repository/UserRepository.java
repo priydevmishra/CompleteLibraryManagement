@@ -22,6 +22,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmailIgnoreCase(String email);
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByMobileNumber(String mobileNumber);
+    Optional<User> findByMobileNumber(String mobileNumber);   // stored as +91XXXXXXXXXX
 
     // used at startup to decide whether the first admin must be created
     @Query("SELECT COUNT(u) > 0 FROM User u JOIN u.roles r WHERE r = 'ROLE_ADMIN'")

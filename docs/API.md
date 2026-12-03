@@ -23,11 +23,11 @@ Base URL: `http://localhost:8080`. Live, try-it-out docs: **Swagger UI** at `/sw
 
 | Method | Path | Role | Body | Response |
 |---|---|---|---|---|
-| POST | `/login` | 🌐 | `{email, password}` | `200 {jwtToken, email, roles, mustChangePassword, message}` · `401` bad credentials · `403` blocked |
+| POST | `/login` | 🌐 | `{login, password}` | `login` is an email or a mobile number (`9876543210`, `+91 98765 43210`, `09876543210` all work). The old `{email, password}` body still works. `200 {jwtToken, email, roles, mustChangePassword, message}` · `401` bad credentials (the same message for an unknown email or number) · `403` blocked |
 | POST | `/logout` | 👤 | none | `200 {success, message}`. The token is blacklisted until it expires |
 
-| POST | `/password/forgot` | 🌐 | `{email}` | `202 {success, message, expiresInSeconds: 600, resendAfterSeconds: 30}`. The same answer for unknown, blocked or no-mobile accounts (nothing is sent to them) · `400` no email |
-| POST | `/password/reset` | 🌐 | `{email, otp, newPassword}` | `200 {success, message}` · `400` wrong or expired code, or weak password (the code stays usable) · `429` 5 wrong codes (the reset is cancelled) |
+| POST | `/password/forgot` | 🌐 | `{login}` (email or mobile number; `{email}` still works) | `202 {success, message, expiresInSeconds: 600, resendAfterSeconds: 30}`. The same answer for unknown, blocked or no-mobile accounts (nothing is sent to them) · `400` nothing entered |
+| POST | `/password/reset` | 🌐 | `{login, otp, newPassword}` (the same email or number used for `/forgot`) | `200 {success, message}` · `400` wrong or expired code, or weak password (the code stays usable) · `429` 5 wrong codes (the reset is cancelled) |
 
 There is **no public sign-up** and no email OTP. Students are created by the librarian, with an SMS OTP (below).
 

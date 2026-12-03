@@ -4,6 +4,7 @@ import com.example.LibraryManagement.librarymanagement.Entity.User;
 import com.example.LibraryManagement.librarymanagement.Repository.UserRepository;
 import com.example.LibraryManagement.librarymanagement.exception.BadRequestException;
 import com.example.LibraryManagement.librarymanagement.exception.RateLimitExceedException;
+import com.example.LibraryManagement.librarymanagement.util.LoginId;
 import com.example.LibraryManagement.librarymanagement.util.MobileNumber;
 import com.example.LibraryManagement.librarymanagement.util.OtpCode;
 import com.example.LibraryManagement.librarymanagement.util.PasswordPolicy;
@@ -24,8 +25,8 @@ import java.util.Optional;
 /**
  * Forgot password, in two public steps (no login needed):
  *
- *  1. requestReset(email)              - a 6-digit OTP is sent by SMS to the account's verified mobile number.
- *  2. resetPassword(email, otp, new)   - right OTP + a strong new password = password replaced.
+ *  1. requestReset(login)             - a 6-digit OTP is sent by SMS to the account's verified mobile number.
+ *  2. resetPassword(login, otp, new)  - right OTP + a strong new password = password replaced.
  *
  * Step 1 always gives the same answer, whether or not the email exists, so it cannot be used to find out
  * who is a member. The OTP lives in Redis for 10 minutes; resends need a 30 s gap (max 5), and 5 wrong
@@ -41,7 +42,7 @@ public class PasswordResetService {
     static final int MAX_SENDS = 5;
     static final int MAX_WRONG_ATTEMPTS = 5;
 
-    static final String GENERIC_SENT = "If an account with this email has a verified mobile number, "
+    static final String GENERIC_SENT = "If this matches an account with a verified mobile number, "
             + "an OTP has been sent to it by SMS.";
     static final String INVALID_OTP = "Invalid or expired OTP.";
 
@@ -69,13 +70,13 @@ public class PasswordResetService {
 
     // ---------------------------------------------------------------- step 1
 
-    public Map<String, Object> requestReset(String email) {
-        if (email == null || email.isBlank()) {
-            throw new BadRequestException("email is required");
+    public Map<String, Object> requestReset(String login) {
+        if (login == null || login.isBlank()) {
+            throw new BadRequestException("Email or mobile number is required");
         }
-        Optional<User> found = userRepository.findByEmailIgnoreCase(email.trim());
+        Optional<User> found = LoginId.find(userRepository, login);
         if (found.isEmpty() || found.get().isLocked() || found.get().getMobileNumber() == null) {
-            log.info("Password reset requested for an email that cannot be reset by SMS");
+            log.info("Password reset requested for an account that cannot be reset by SMS");
             return genericAnswer();
         }
         User user = found.get();
@@ -104,12 +105,12 @@ public class PasswordResetService {
 
     // ---------------------------------------------------------------- step 2
 
-    public Map<String, Object> resetPassword(String email, String otp, String newPassword) {
-        if (email == null || email.isBlank() || otp == null || otp.isBlank()
+    public Map<String, Object> resetPassword(String login, String otp, String newPassword) {
+        if (login == null || login.isBlank() || otp == null || otp.isBlank()
                 || newPassword == null || newPassword.isEmpty()) {
-            throw new BadRequestException("email, otp and newPassword are required");
+            throw new BadRequestException("Email or mobile number, otp and newPassword are required");
         }
-        User user = userRepository.findByEmailIgnoreCase(email.trim())
+        User user = LoginId.find(userRepository, login)
                 .filter(u -> !u.isLocked())
                 .orElseThrow(() -> new BadRequestException(INVALID_OTP));
         String key = key(user);

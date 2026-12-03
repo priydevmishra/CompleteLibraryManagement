@@ -250,9 +250,9 @@ sequenceDiagram
     participant DB as MySQL
     participant S as SmsService (SMSGate)
 
-    St->>A: POST /auth/password/forgot {email}
-    A->>P: requestReset(email)
-    P->>DB: find user by email (ignore case)
+    St->>A: POST /auth/password/forgot {login}
+    A->>P: requestReset(login)
+    P->>DB: find user by email (ignore case) or by mobile number
     alt unknown, blocked or no mobile
         P-->>St: 202 generic answer (nothing is sent)
     else normal account
@@ -260,7 +260,7 @@ sequenceDiagram
         P->>S: "<otp> is your password reset code"
         P-->>St: 202 the same generic answer
     end
-    St->>A: POST /auth/password/reset {email, otp, newPassword}
+    St->>A: POST /auth/password/reset {login, otp, newPassword}
     A->>P: resetPassword(...)
     P->>R: GET PWD_RESET:<userId>
     alt wrong code

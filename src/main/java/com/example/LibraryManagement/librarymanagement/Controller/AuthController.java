@@ -55,7 +55,7 @@ public class AuthController {
     @PostMapping("/password/forgot")
     public ResponseEntity<Map<String, Object>> forgotPassword(@RequestBody(required = false) ForgotPasswordRequestDTO request) {
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(passwordResetService.requestReset(request == null ? null : request.getEmail()));
+                .body(passwordResetService.requestReset(request == null ? null : request.loginId()));
     }
 
     // Forgot password, step 2: right OTP + strong new password.
@@ -65,6 +65,6 @@ public class AuthController {
             return ResponseEntity.ok(passwordResetService.resetPassword(null, null, null));
         }
         return ResponseEntity.ok(passwordResetService.resetPassword(
-                request.getEmail(), request.getOtp(), request.getNewPassword()));
+                request.loginId(), request.getOtp(), request.getNewPassword()));
     }
 }

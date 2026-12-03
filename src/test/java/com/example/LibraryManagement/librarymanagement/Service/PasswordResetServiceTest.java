@@ -57,6 +57,8 @@ class PasswordResetServiceTest {
         student.setMustChangePassword(true);
         when(userRepository.findByEmailIgnoreCase(anyString())).thenReturn(Optional.empty());
         when(userRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(student));
+        when(userRepository.findByMobileNumber(anyString())).thenReturn(Optional.empty());
+        when(userRepository.findByMobileNumber(MOBILE)).thenReturn(Optional.of(student));
         when(passwordEncoder.encode(anyString())).thenAnswer(inv -> "hash:" + inv.getArgument(0));
 
         when(redis.opsForValue()).thenReturn(ops);
@@ -165,6 +167,27 @@ class PasswordResetServiceTest {
                 .hasMessage(PasswordResetService.INVALID_OTP);
         assertThatThrownBy(() -> service.resetPassword(EMAIL, null, STRONG)).isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> service.requestReset(" ")).isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void resetWorksWithTheMobileNumberInsteadOfTheEmail() {
+        service.requestReset("098765 43210");
+        String otp = sentOtp();
+
+        Map<String, Object> result = service.resetPassword("+91 98765-43210", otp, STRONG);
+
+        assertThat(result).containsEntry("success", true);
+        assertThat(student.getPassword()).isEqualTo("hash:" + STRONG);
+    }
+
+    @Test
+    void unknownOrInvalidMobileGetsTheSameAnswerAndNoSms() {
+        Map<String, Object> known = service.requestReset("9876543210");
+        reset(sms);
+
+        assertThat(service.requestReset("9123456789")).isEqualTo(known);
+        assertThat(service.requestReset("12345")).isEqualTo(known);
+        verifyNoInteractions(sms);
     }
 
     private String sentOtp() {

@@ -251,9 +251,9 @@ Student OTPs and temporary passwords always use SMSGate.
 These endpoints are new, so the frontend has no old URL to replace. Full details are in [API.md](API.md).
 
 **Forgot password (login page, no token)**
-1. `POST /api/v1/auth/password/forgot` `{email}` → always `202` with the same message. Show "If the account
+1. `POST /api/v1/auth/password/forgot` `{login}` (email or mobile number) → always `202` with the same message. Show "If the account
    exists, a code was sent by SMS" and a 30-second resend timer (`resendAfterSeconds`).
-2. `POST /api/v1/auth/password/reset` `{email, otp, newPassword}`:
+2. `POST /api/v1/auth/password/reset` `{login, otp, newPassword}`:
    - `200`: go to the login page;
    - `400`: show `message` (wrong or expired code, or weak password);
    - `429`: too many wrong codes, start again from step 1.

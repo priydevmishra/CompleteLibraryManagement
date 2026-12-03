@@ -88,7 +88,7 @@ public class GlobalExceptionHandler {
     // ---------------- 401 ----------------
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String, Object>> handleBadCredentials(BadCredentialsException ex, HttpServletRequest req) {
-        return build(HttpStatus.UNAUTHORIZED, "Invalid email or password", req);
+        return build(HttpStatus.UNAUTHORIZED, "Invalid email, mobile number or password", req);
     }
 
     @ExceptionHandler({LockedException.class, DisabledException.class})

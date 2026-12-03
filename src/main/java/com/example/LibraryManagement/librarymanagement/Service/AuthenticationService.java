@@ -8,9 +8,11 @@ import com.example.LibraryManagement.librarymanagement.DTO.RequestDTO.RegisterRe
 import com.example.LibraryManagement.librarymanagement.DTO.ResponseDTO.LoginResponseDTO;
 import com.example.LibraryManagement.librarymanagement.exception.ConflictException;
 import com.example.LibraryManagement.librarymanagement.exception.ResourceNotFoundException;
+import com.example.LibraryManagement.librarymanagement.util.LoginId;
 import com.example.LibraryManagement.librarymanagement.util.PasswordPolicy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -68,12 +70,20 @@ public class AuthenticationService {
         return new RegisterResponseDTO("Admin successfully Registered with email "+savedAdmin.getEmail(),savedAdmin.getId(),savedAdmin.getEmail());
     }
 
+    // Students can log in with their email or their verified mobile number.
     public LoginResponseDTO login(LoginRequestDTO loginRequestDTO){
+        String loginId = loginRequestDTO.loginId() == null ? "" : loginRequestDTO.loginId().trim();
+
+        // Spring Security knows users by email. A mobile number is turned into the account's email first.
+        // An id that matches nobody is passed on unchanged, so it fails inside Spring Security exactly like
+        // a wrong password: same 401 message, and the same password-hashing time (no way to probe numbers).
+        String email = LoginId.find(userRepository, loginId).map(User::getEmail).orElse(loginId);
+
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(loginRequestDTO.getEmail(), loginRequestDTO.getPassword())
+                new UsernamePasswordAuthenticationToken(email, loginRequestDTO.getPassword())
         );
 
-        User user = (User) userRepository.getUserByEmail(loginRequestDTO.getEmail()).orElseThrow(()->new ResourceNotFoundException("User","Email",loginRequestDTO.getEmail()));
+        User user = userRepository.getUserByEmail(email).orElseThrow(() -> new BadCredentialsException("Bad credentials"));
 
         String jwtToken = jwtService.generateToken(user.getEmail());
         return LoginResponseDTO.builder()
