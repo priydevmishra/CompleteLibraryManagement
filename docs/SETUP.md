@@ -39,6 +39,7 @@ cp local-secrets.example.properties local-secrets.properties
 ```
 
 `local-secrets.properties` is git-ignored and loaded from the **folder you start the app in** (the project root).
+You can use a `.env` file with the same `NAME=value` lines instead (also git-ignored); if both exist, `.env` wins.
 Fill in at least these:
 
 | Key | Example / how to get it |
@@ -110,7 +111,7 @@ No MySQL, Redis or AWS is needed. Expect about 261 tests: all pass and 1 is skip
 
 ## 8. Production checklist
 
-- [ ] All secrets in environment variables or a secrets manager. No `local-secrets.properties` on the server
+- [ ] All secrets in environment variables or a secrets manager. No `.env` or `local-secrets.properties` on the server
 - [ ] `spring.jpa.show-sql=false`, and schema migrations with Flyway instead of `ddl-auto=update` (see the roadmap)
 - [ ] HTTPS in front (Nginx, ALB or Caddy). JWTs must never travel over plain HTTP
 - [ ] CORS origins set to the real frontend domain
