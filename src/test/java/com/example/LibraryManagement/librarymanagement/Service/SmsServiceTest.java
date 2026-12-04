@@ -33,7 +33,7 @@ class SmsServiceTest {
 
     @BeforeEach
     void setUp() {
-        smsService = service(new SmsGateProperties(URL, "gate-user", "gate-pass", Duration.ofSeconds(5), Duration.ofSeconds(15)));
+        smsService = service(new SmsGateProperties(URL, "gate-user", "gate-pass", Duration.ofSeconds(5), Duration.ofSeconds(15), 1));
     }
 
     private SmsService service(SmsGateProperties properties) {
@@ -50,7 +50,7 @@ class SmsServiceTest {
                 .andExpect(header(HttpHeaders.AUTHORIZATION, basic))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("""
-                        { "textMessage": { "text": "Your OTP is 123456" }, "phoneNumbers": ["+919876543210"] }
+                        { "textMessage": { "text": "Your OTP is 123456" }, "phoneNumbers": ["+919876543210"], "simNumber": 1 }
                         """, true))
                 .andRespond(withStatus(HttpStatus.ACCEPTED).contentType(MediaType.APPLICATION_JSON).body("""
                         { "id": "PyDmBQZZXYmyxMwED8Fzy", "state": "Pending", "isHashed": false,
@@ -88,7 +88,7 @@ class SmsServiceTest {
 
     @Test
     void nothingIsSentWithoutCredentialsOrWithBadInput() {
-        SmsService unconfigured = service(new SmsGateProperties(URL, "", "", Duration.ofSeconds(5), Duration.ofSeconds(15)));
+        SmsService unconfigured = service(new SmsGateProperties(URL, "", "", Duration.ofSeconds(5), Duration.ofSeconds(15), 1));
         assertThat(unconfigured.sendSms("9876543210", "hi")).isEmpty();
         server.verify();   // no HTTP call expected or made
 
@@ -116,8 +116,22 @@ class SmsServiceTest {
     }
 
     @Test
+    void anotherSimCanBeChosenButNotZero() {
+        SmsService sim2 = service(new SmsGateProperties(URL, "gate-user", "gate-pass", Duration.ofSeconds(5), Duration.ofSeconds(15), 2));
+        server.expect(requestTo(URL))
+                .andExpect(jsonPath("$.simNumber").value(2))
+                .andRespond(withStatus(HttpStatus.ACCEPTED).contentType(MediaType.APPLICATION_JSON).body("{\"id\":\"x\",\"state\":\"Pending\"}"));
+
+        assertThat(sim2.sendSms("9876543210", "hello")).isPresent();
+        server.verify();
+
+        assertThatThrownBy(() -> new SmsGateProperties(URL, "u", "p", null, null, 0))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void passwordIsNotPrintedByToString() {
-        assertThat(new SmsGateProperties(URL, "u", "secret-pass", null, null).toString()).doesNotContain("secret-pass");
+        assertThat(new SmsGateProperties(URL, "u", "secret-pass", null, null, 1).toString()).doesNotContain("secret-pass");
     }
 
     @Test

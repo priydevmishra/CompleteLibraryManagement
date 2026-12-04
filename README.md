@@ -165,6 +165,7 @@ the git-ignored `local-secrets.properties` (see `local-secrets.example.propertie
 | `LIBRARY_NAME` | no (`City Library`) | Name used in emails and SMS |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_MOBILE` | first run | First librarian account |
 | `SMSGATE_USERNAME`, `SMSGATE_PASSWORD` | for SMS | Credentials from the SMSGate app (onboarding, password reset, dues) |
+| `SMSGATE_SIM_NUMBER` | no (`1`) | Which SIM of the gateway phone sends the SMS: `1` = SIM 1, `2` = SIM 2 |
 | `LIBRARY_MONTHLY_FEE` | no (`0` = off) | Monthly membership fee in ₹ |
 
 Business rules are plain properties, so a library can tune them without changing code:

@@ -92,7 +92,9 @@ Without AWS the app still runs. Image uploads and emails fail with a logged erro
 1. Install **SMSGate** ([sms-gate.app](https://sms-gate.app)) on an Android phone that has a SIM with an SMS pack.
 2. In the app, turn on *Cloud server* and copy its username and password into `SMSGATE_USERNAME` and
    `SMSGATE_PASSWORD`.
-3. Keep the phone charged and online. Start the app, log in as admin and call `POST /api/sms/test` with your
+3. Every SMS goes out from **SIM 1** of that phone. For a dual-SIM phone where the SMS pack is on SIM 2, set
+   `SMSGATE_SIM_NUMBER=2`.
+4. Keep the phone charged and online. Start the app, log in as admin and call `POST /api/sms/test` with your
    own number to check it.
 
 SMS is used for the onboarding OTP and temporary password, the forgot-password code and the dues

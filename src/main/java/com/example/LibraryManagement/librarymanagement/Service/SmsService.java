@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
 
 /**
  * Sends SMS through the Android SMS Gateway (SMSGate) Cloud API: the SMSGate app on an Android
- * phone receives the request from the cloud and sends the SMS from that phone's SIM.
+ * phone receives the request from the cloud and sends the SMS from that phone's SIM
+ * (SIM 1 unless smsgate.api.sim-number says otherwise).
  *
  * sendSms() never throws: a failure is logged and an empty Optional is returned, so callers
  * (OTP, alerts...) decide what to do without crashing the request.
@@ -74,12 +75,12 @@ public class SmsService {
                     .headers(h -> h.setBasicAuth(properties.username(), properties.password()))
                     .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
-                    .body(SmsGateMessageRequest.of(to, message))
+                    .body(SmsGateMessageRequest.of(to, message, properties.simNumber()))
                     .retrieve()
                     .body(SmsGateMessageResponse.class);
 
             // the message text is not logged on purpose: it may be an OTP or a password
-            log.info("SMS accepted by SMSGate for {}: id={}, state={}", MobileNumber.mask(to),
+            log.info("SMS accepted by SMSGate for {} (SIM {}): id={}, state={}", MobileNumber.mask(to), properties.simNumber(),
                     response == null ? null : response.id(), response == null ? null : response.state());
             return Optional.ofNullable(response);
 

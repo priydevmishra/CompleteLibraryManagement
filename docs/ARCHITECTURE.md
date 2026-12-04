@@ -359,6 +359,8 @@ flowchart LR
   continue without the SMS, so the registration flow can tell the librarian "SMS failed, try again".
 - Numbers are normalised to `+91XXXXXXXXXX` by `SmsService.formatPhoneNumber`.
 - Credentials come from `SMSGATE_USERNAME` / `SMSGATE_PASSWORD`. `POST /api/sms/test` (admin) checks the gateway.
+- Every request carries `simNumber` (default `1`, env `SMSGATE_SIM_NUMBER`), so SMS always leave from the same
+  SIM instead of whatever the phone's own setting (OS default, round robin, random) would pick.
 
 ---
 
