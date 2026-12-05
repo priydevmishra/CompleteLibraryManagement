@@ -44,7 +44,7 @@ public class CategoryService {
             saved.setCategoryPhoto(url);
             categoryRepository.save(saved);
         }
-        return mapper.map(saved, CategoryDTO.class);
+        return toDto(saved);
     }
 
     @CacheEvict(value = {
@@ -66,7 +66,7 @@ public class CategoryService {
     public List<CategoryDTO> getAllCategories() {
         return categoryRepository.findAll()
                 .stream()
-                .map(cat -> mapper.map(cat, CategoryDTO.class))
+                .map(cat -> toDto(cat))
                 .collect(Collectors.toList());
     }
 
@@ -74,7 +74,7 @@ public class CategoryService {
     public CategoryDTO getCategoryById(Long id) {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Category","Id",id.toString()));
-        return mapper.map(category, CategoryDTO.class);
+        return toDto(category);
     }
 
     @CacheEvict(value = {
@@ -96,7 +96,7 @@ public class CategoryService {
         }
 
         Category saved = categoryRepository.save(cat);
-        return mapper.map(saved, CategoryDTO.class);
+        return toDto(saved);
     }
 
     @CacheEvict(value = {
@@ -135,7 +135,14 @@ public class CategoryService {
         // Collectors.toList(): the immutable list from .toList() can't be read back from the Redis cache
         return categoryRepository.getTopCategories()
                 .stream()
-                .map(c -> mapper.map(c, CategoryDTO.class))
+                .map(c -> toDto(c))
                 .collect(Collectors.toList());
+    }
+
+    // The photo is stored as a plain S3 URL; the bucket is private, so hand out a signed link.
+    private CategoryDTO toDto(Category category) {
+        CategoryDTO dto = mapper.map(category, CategoryDTO.class);
+        dto.setCategoryPhoto(storageService.signedUrl(dto.getCategoryPhoto()));
+        return dto;
     }
 }

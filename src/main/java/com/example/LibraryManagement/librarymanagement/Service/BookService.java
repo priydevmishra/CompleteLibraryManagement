@@ -256,8 +256,11 @@ public class BookService {
                 });
     }
 
+    // The cover is stored as a plain S3 URL; the bucket is private, so hand out a signed link.
     private BookDTO convertBookToBookDTO(Book book) {
-        return mapper.map(book, BookDTO.class);
+        BookDTO dto = mapper.map(book, BookDTO.class);
+        dto.setBookCoverPhoto(storageService.signedUrl(dto.getBookCoverPhoto()));
+        return dto;
     }
 
     // Copies the editable fields from the request. id, createdAt and borrowCount are never taken from the client.

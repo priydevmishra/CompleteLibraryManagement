@@ -161,6 +161,7 @@ the git-ignored `local-secrets.properties` (see `local-secrets.example.propertie
 | `REDIS_HOST`, `REDIS_PORT` | no | Redis location |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | no | Leave empty to use the default AWS chain (IAM role, `~/.aws`) |
 | `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_SQS_ISSUE_RETURN_QUEUE_URL` | for AWS features | Your own bucket and email queue (no defaults; the email worker stays idle when unset) |
+| `AWS_S3_SIGNED_URL_DURATION` | no (`PT12H`) | How long image links in API responses work (the bucket stays private; max 7 days) |
 | `MAIL_FROM` | for emails | SES-verified sender address |
 | `LIBRARY_NAME` | no (`City Library`) | Name used in emails and SMS |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_MOBILE` | first run | First librarian account |

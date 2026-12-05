@@ -74,8 +74,9 @@ Check:
 
 Without AWS the app still runs. Image uploads and emails fail with a logged error, and the email worker stays idle.
 
-1. **S3**: create a bucket and set `AWS_S3_BUCKET` (there is no default). For public images, allow public `GetObject` on `avatars/*`,
-   `books/*` and `categories/*`, or put CloudFront in front.
+1. **S3**: create a bucket and set `AWS_S3_BUCKET` (there is no default). Keep **Block Public Access** on: the API
+   returns pre-signed links, so the browser can show images from a private bucket. Each link lasts
+   `AWS_S3_SIGNED_URL_DURATION` (ISO-8601 duration, default `PT12H`, at most `P7D`).
 2. **SQS**: create one standard queue, for example `library-issue-return`, with a **dead-letter queue** (max
    receives 5). Set `AWS_SQS_ISSUE_RETURN_QUEUE_URL`.
 3. **SES**: verify the sender email or domain and set it as `MAIL_FROM`. While the account is in the SES *sandbox*, also verify every
@@ -83,7 +84,7 @@ Without AWS the app still runs. Image uploads and emails fail with a logged erro
 4. **Credentials**:
    - locally: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `~/.aws/credentials`;
    - on EC2/ECS: leave both empty and attach an **IAM role**.
-5. Minimum IAM permissions: `s3:PutObject`, `s3:DeleteObject` on the bucket; `sqs:SendMessage`,
+5. Minimum IAM permissions: `s3:PutObject`, `s3:GetObject` (needed for signed links), `s3:DeleteObject` on the bucket; `sqs:SendMessage`,
    `sqs:ReceiveMessage`, `sqs:DeleteMessage` on the queue; `ses:SendEmail`.
 6. `AWS_REGION` defaults to `ap-south-1` (Mumbai).
 

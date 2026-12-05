@@ -69,7 +69,7 @@ public class UserService {
     public UserDTO viewProfile(){
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.getUserByEmail(email).orElseThrow(() -> new ResourceNotFoundException("User","Email",email));
-        return modelMapper.map(user,UserDTO.class);
+        return toDto(user);
     }
 
 
@@ -90,7 +90,7 @@ public class UserService {
             storageService.deletePhoto(previousAvatar);
         }
         User us = userRepository.save(existing);
-        return modelMapper.map(us,UserDTO.class);
+        return toDto(us);
     }
 
 
@@ -163,7 +163,7 @@ public class UserService {
         Page<User> users = (name == null)
                 ? userRepository.findAll(pageable)
                 : userRepository.findByNameContainingIgnoreCase(name, pageable);
-        return users.map(user -> modelMapper.map(user, UserDTO.class));
+        return users.map(user -> toDto(user));
     }
 
 
@@ -171,7 +171,7 @@ public class UserService {
     @Cacheable(value = "userById", key = "#userId")
     public UserDTO getUserById(UUID userId){
         User user = userRepository.findById(userId).orElseThrow(()-> new ResourceNotFoundException("User","Id",userId.toString()));
-        return modelMapper.map(user, UserDTO.class);
+        return toDto(user);
     }
 
 
@@ -248,5 +248,12 @@ public class UserService {
         user.setAvatar(url);
 
         userRepository.save(user);
+    }
+
+    // The avatar is stored as a plain S3 URL; the bucket is private, so hand out a signed link.
+    private UserDTO toDto(User user) {
+        UserDTO dto = modelMapper.map(user, UserDTO.class);
+        dto.setAvatar(storageService.signedUrl(dto.getAvatar()));
+        return dto;
     }
 }

@@ -43,7 +43,7 @@ flowchart TB
     FE -- "REST + Bearer JWT" --> SEC
     REPO --> MYSQL[("MySQL 8<br/>source of truth")]
     SVC <--> REDIS[("Redis<br/>cache · blacklist · OTPs")]
-    SVC -- "PutObject / DeleteObject" --> S3[("S3 bucket<br/>avatars · covers · category photos")]
+    SVC -- "PutObject / DeleteObject / presign GET" --> S3[("S3 bucket<br/>avatars · covers · category photos")]
     SVC -- "SendMessage (after commit)" --> SQS2[["SQS: issue/return queue"]]
     SQS2 --> JOBS
     JOBS -- "SendEmail" --> SES["SES"]
@@ -87,7 +87,7 @@ Main services:
 | `MembershipService` | Monthly membership fee counted from each student's joining date: what is due, the pending list, cash collection |
 | `MonthlyDuesReminderService` | Daily email + SMS + in-app reminder of an unpaid fee (on the fee date, then every 3 days) and unpaid fines |
 | `NotificationService` | In-app notifications, admin messages, daily reminder job |
-| `StorageService` | S3 uploads and deletes with image validation |
+| `StorageService` | S3 uploads and deletes with image validation; signs short-lived image links for the private bucket |
 | `EmailQueuePublisher` | Puts an email event on the SQS queue (used by the dues reminder) |
 | `EmailSendingService` | SES wrapper used by the workers |
 | `SmsService` | SMSGate HTTP client (`RestClient`), the only way SMS is sent |
@@ -370,6 +370,11 @@ flowchart LR
   `<ownerId>_<timestamp>.<ext>`.
 - The DB stores only the URL. When an image is replaced or deleted, the old S3 object is deleted too. A failed
   delete is logged but does not fail the request.
+- The bucket stays **private**. Before a book, user or category goes out in a response, `StorageService.signedUrl()`
+  swaps the stored URL for a **pre-signed GET link** (`S3Presigner`). The link lasts `aws.s3.signed-url-duration`
+  (12 hours by default, at most 7 days because of SigV4). Links to other sites or other buckets are passed through
+  unchanged. If signing fails, the stored URL is returned, so an image problem never breaks a response.
+- Cached DTOs (5-minute TTL) hold signed links, but those links outlive the cache entry, so a cached link is never served after it expires.
 - Validation: image content types only, max 10 MB. Spring's multipart limit is 20 MB.
 
 ---

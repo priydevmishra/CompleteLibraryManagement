@@ -17,7 +17,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.modelmapper.ModelMapper;
 
 import java.util.Optional;
 
@@ -37,7 +39,24 @@ class BookAndCategoryServiceTest {
         @Mock private IssueRecordRepository issueRecordRepository;
         @Mock private StorageService storageService;
 
+        @Spy private ModelMapper mapper = new ModelMapper();
+
         @InjectMocks private BookService bookService;
+
+        // The bucket is private: the API must hand out a signed link, not the stored plain URL.
+        @Test
+        void bookResponseCarriesASignedCoverLink() {
+            Book book = book(10L, 1, true);
+            book.setCategory(category(4L, "Fiction"));
+            book.setBookCoverPhoto("https://b.s3.amazonaws.com/books/10.jpg");
+            when(bookRepository.findById(10L)).thenReturn(Optional.of(book));
+            when(storageService.signedUrl("https://b.s3.amazonaws.com/books/10.jpg"))
+                    .thenReturn("https://b.s3.amazonaws.com/books/10.jpg?X-Amz-Signature=abc");
+
+            assertThat(bookService.getBookById(10L).getBookCoverPhoto())
+                    .isEqualTo("https://b.s3.amazonaws.com/books/10.jpg?X-Amz-Signature=abc");
+            assertThat(book.getBookCoverPhoto()).isEqualTo("https://b.s3.amazonaws.com/books/10.jpg"); // entity untouched
+        }
 
         @Test
         void createBookLinksTheCategoryById() {
@@ -151,7 +170,21 @@ class BookAndCategoryServiceTest {
         @Mock private BookRepository bookRepository;
         @Mock private StorageService storageService;
 
+        @Spy private ModelMapper mapper = new ModelMapper();
+
         @InjectMocks private CategoryService categoryService;
+
+        @Test
+        void categoryResponseCarriesASignedPhotoLink() {
+            Category fiction = category(4L, "Fiction");
+            fiction.setCategoryPhoto("https://b.s3.amazonaws.com/categories/4.jpg");
+            when(categoryRepository.findById(4L)).thenReturn(Optional.of(fiction));
+            when(storageService.signedUrl("https://b.s3.amazonaws.com/categories/4.jpg"))
+                    .thenReturn("https://b.s3.amazonaws.com/categories/4.jpg?X-Amz-Signature=abc");
+
+            assertThat(categoryService.getCategoryById(4L).getCategoryPhoto())
+                    .isEqualTo("https://b.s3.amazonaws.com/categories/4.jpg?X-Amz-Signature=abc");
+        }
 
         // Before the fix this deleted every book in the category and all their issue records.
         @Test

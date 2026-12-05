@@ -77,6 +77,21 @@ class UserServiceTest {
         SecurityContextHolder.clearContext();
     }
 
+    // The bucket is private: the profile must carry a signed avatar link, not the stored plain URL.
+    @Test
+    void profileCarriesASignedAvatarLink() {
+        com.example.LibraryManagement.librarymanagement.DTO.UserDTO mapped =
+                new com.example.LibraryManagement.librarymanagement.DTO.UserDTO();
+        mapped.setAvatar("https://b.s3.amazonaws.com/avatars/1.jpg");
+        when(userRepository.getUserByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(modelMapper.map(user, com.example.LibraryManagement.librarymanagement.DTO.UserDTO.class)).thenReturn(mapped);
+        when(storageService.signedUrl("https://b.s3.amazonaws.com/avatars/1.jpg"))
+                .thenReturn("https://b.s3.amazonaws.com/avatars/1.jpg?X-Amz-Signature=abc");
+
+        assertThat(userService.viewProfile().getAvatar())
+                .isEqualTo("https://b.s3.amazonaws.com/avatars/1.jpg?X-Amz-Signature=abc");
+    }
+
     @Test
     void dashboardCountsAreCorrect() {
         when(userRepository.getUserByEmail(EMAIL)).thenReturn(Optional.of(user));
