@@ -13,6 +13,26 @@
     @apply bg-stone-50 text-stone-900;
   }
 
+  /* Tailwind 4 gives buttons the default arrow; show the hand on everything clickable */
+  button,
+  [role="button"],
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  select,
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
+  :is(button, input, select, [role="button"]):disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
   /* keep focus visible for keyboard users, but quiet */
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-stone-400;
