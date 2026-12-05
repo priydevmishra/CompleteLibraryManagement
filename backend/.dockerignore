@@ -18,4 +18,3 @@ local-secrets.properties
 
 Dockerfile
 .dockerignore
-render.yaml

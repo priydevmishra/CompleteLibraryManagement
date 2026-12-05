@@ -1,13 +1,23 @@
 # Render Blueprint: Render -> New -> Blueprint -> pick this repository.
-# Render builds the Dockerfile and asks for every "sync: false" value once (they are never stored in git).
-# Full walkthrough: docs/SETUP.md, section 10.
+# Render builds backend/Dockerfile and asks for every "sync: false" value once (they are never stored in git).
+# The frontend (frontend/) is deployed on Vercel, not here.
+# Full walkthrough: backend/docs/SETUP.md, section 10.
 services:
   - type: web
     name: library-backend
     runtime: docker
     plan: free
     region: singapore          # same region as the TiDB Cloud cluster (ap-southeast-1) keeps queries fast
+    # monorepo: everything below is relative to backend/ (Dockerfile and Docker build context)
+    rootDir: backend
     dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # deploy only when the backend changes; frontend commits and backend docs don't rebuild it
+    buildFilter:
+      paths:
+        - backend/**
+      ignoredPaths:
+        - backend/**/*.md
     healthCheckPath: /v3/api-docs
     autoDeploy: true
     envVars:

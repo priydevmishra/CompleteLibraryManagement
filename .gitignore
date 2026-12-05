@@ -1,10 +1,40 @@
-HELP.md
+# Monorepo: backend/ (Spring Boot) and frontend/ (React + Vite)
+
+### Secrets - never commit (copy the .env.example of each app) ###
+.env
+.env.*
+!.env.example
+# the frontend's production build URL is public on purpose
+!frontend/.env.production
+*.local
+local-secrets.properties
+
+### Java / Maven (backend) ###
 target/
-.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+.mvn/wrapper/maven-wrapper.jar
+HELP.md
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
 
-### STS ###
+### Node / Vite (frontend) ###
+node_modules/
+dist/
+dist-ssr/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+### IDEs ###
+.idea
+*.iws
+*.iml
+*.ipr
+.vscode/*
+!.vscode/extensions.json
 .apt_generated
 .classpath
 .factorypath
@@ -12,40 +42,19 @@ target/
 .settings
 .springBeans
 .sts4-cache
-
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
 /nbproject/private/
 /nbbuild/
-/dist/
 /nbdist/
 /.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
 
-### VS Code ###
-.vscode/
-
-### Local secrets (copy .env.example to .env) ###
-local-secrets.properties
-.env
-.env.*
-!.env.example
-
-# local database backups (contain personal data and password hashes)
+### Local data and notes, kept on this PC only ###
+# database backups (contain personal data and password hashes)
 db-backups/
+backend/docs/PLACEMENT_NOTES.md
+backend/docs/API_MIGRATION.md
 
 ### Logs and OS files ###
 *.log
+logs/
 .DS_Store
 Thumbs.db
-
-### Personal notes, kept on this PC only ###
-docs/PLACEMENT_NOTES.md
-docs/API_MIGRATION.md

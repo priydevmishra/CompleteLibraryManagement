@@ -82,8 +82,8 @@ Items marked **(good first issue)** are small and self-contained, good for new c
 | Some `NotificationService` responses return `200 {success: false}` and Hinglish messages | Throw proper exceptions (404/409) and use English messages |
 | Return response contains the full receipt `html` | Return structured data, and let the frontend render the receipt |
 
-## Frontend (separate repository)
+## Frontend (`frontend/`)
 
-The React + Tailwind frontend (`library-frontend`, next to this folder) uses the `/api/v1` URLs and has every
+The React + Tailwind frontend (`frontend/` in this repository, deployed on Vercel) uses the `/api/v1` URLs and has every
 screen: student and librarian dashboards, OTP registration, forced password change, forgot password, counter
 issuing and returns, fines and membership. The old frontend calls URLs that no longer exist and is not supported.

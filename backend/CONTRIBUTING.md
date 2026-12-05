@@ -5,7 +5,7 @@ that way are the most welcome.
 
 ## Getting started
 
-1. Read the [README](README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). They take about 15 minutes.
+1. Read the [README](../README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). They take about 15 minutes.
 2. Follow [docs/SETUP.md](docs/SETUP.md) to run it locally.
 3. Pick something from [docs/ROADMAP.md](docs/ROADMAP.md). Items marked **good first issue** are small.
 4. For anything bigger than a bug fix, open an issue first so we can agree on the approach.
@@ -14,7 +14,7 @@ that way are the most welcome.
 
 ```bash
 git checkout -b feat/short-description   # or fix/..., docs/..., refactor/...
-./mvnw test                              # must stay green
+cd backend && ./mvnw test                   # must stay green
 git commit -m "feat: add loan renewal endpoint"
 ```
 

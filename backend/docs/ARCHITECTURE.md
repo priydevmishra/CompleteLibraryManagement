@@ -1,6 +1,6 @@
 # Architecture
 
-This document explains **how the backend is built and why**. Read the [README](../README.md) first for the
+This document explains **how the backend is built and why**. Read the [README](../../README.md) first for the
 feature list. Step-by-step use cases are in [FLOWS.md](FLOWS.md).
 
 ## Contents
@@ -27,7 +27,7 @@ feature list. Step-by-step use cases are in [FLOWS.md](FLOWS.md).
 ```mermaid
 flowchart TB
     subgraph Client
-        FE["Web frontend (separate repo, Vite dev server :5173)"]
+        FE["Web frontend (frontend/, Vite dev server :5173)"]
     end
 
     subgraph App["Spring Boot app (single deployable JAR)"]

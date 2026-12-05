@@ -7,22 +7,45 @@ fee reminders by email and SMS.
 
 Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS, SES)**.
 
-> **New here?** Read this page first, then [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **New here?** Read this page first, then [backend/docs/ARCHITECTURE.md](backend/docs/ARCHITECTURE.md).
 
 ---
 
 ## Table of contents
 
-1. [What it does](#what-it-does)
-2. [Tech stack](#tech-stack)
-3. [Architecture at a glance](#architecture-at-a-glance)
-4. [Quick start](#quick-start)
-5. [Configuration](#configuration)
-6. [Project structure](#project-structure)
-7. [Running the tests](#running-the-tests)
-8. [Documentation map](#documentation-map)
-9. [Project status](#project-status)
-10. [License](#license)
+1. [Repository layout](#repository-layout)
+2. [What it does](#what-it-does)
+3. [Tech stack](#tech-stack)
+4. [Architecture at a glance](#architecture-at-a-glance)
+5. [Quick start](#quick-start)
+6. [Configuration](#configuration)
+7. [Project structure](#project-structure)
+8. [Running the tests](#running-the-tests)
+9. [Documentation map](#documentation-map)
+10. [Project status](#project-status)
+11. [License](#license)
+
+---
+
+## Repository layout
+
+This is a monorepo with one folder per app:
+
+```
+.
+├── backend/        Spring Boot API: src/, pom.xml, mvnw, Dockerfile, docs/
+├── frontend/       React + Vite web app (student and librarian dashboards)
+├── render.yaml     Render Blueprint for the backend (rootDir: backend)
+└── README.md       this page
+```
+
+| App | Run locally | Deployed on |
+|---|---|---|
+| `backend/` | `cd backend && ./mvnw spring-boot:run` | **Render** (Docker). `render.yaml` sets `rootDir: backend` and only redeploys when `backend/**` changes |
+| `frontend/` | `cd frontend && npm install && npm run dev` | **Vercel** with **Root Directory** set to `frontend` |
+
+The full deployment walkthrough (TiDB Cloud, Upstash, Render, Vercel) is in
+[backend/docs/SETUP.md, section 10](backend/docs/SETUP.md#10-deploy-render--tidb-cloud--upstash--vercel).
 
 ---
 
@@ -98,7 +121,7 @@ Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS
 
 ```mermaid
 flowchart LR
-    FE["Web frontend (separate repo)"] -->|"HTTPS + JWT"| API
+    FE["Web frontend (frontend/)"] -->|"HTTPS + JWT"| API
 
     subgraph API["Spring Boot application"]
         direction TB
@@ -119,7 +142,7 @@ flowchart LR
 
 It is a **layered monolith**: controller → service → repository, with Redis, S3, SQS and SES as supporting
 infrastructure. The full explanation, with an ER diagram and design decisions, is in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[backend/docs/ARCHITECTURE.md](backend/docs/ARCHITECTURE.md).
 
 ---
 
@@ -135,7 +158,8 @@ mysql -u root -p -e "CREATE DATABASE librarymanagement;"
 # 2. Start Redis (Docker is the easiest way)
 docker run -d --name redis -p 6379:6379 redis:7
 
-# 3. Add your secrets
+# 3. Add your secrets (every backend command runs inside backend/)
+cd backend
 cp .env.example .env
 #    then fill in at least: DB_PASSWORD, JWT_SECRET (32+ chars),
 #    BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD
@@ -149,16 +173,16 @@ cp .env.example .env
 - On the first start, the app creates the **bootstrap admin** from `BOOTSTRAP_ADMIN_*`. Log in with it, change
   the password (you will be asked to), and start adding books and students.
 
-The step-by-step guide, including AWS, SMS and troubleshooting, is in [docs/SETUP.md](docs/SETUP.md).
+The step-by-step guide, including AWS, SMS and troubleshooting, is in [backend/docs/SETUP.md](backend/docs/SETUP.md).
 To deploy with Docker on Render (TiDB Cloud + Upstash, frontend on Vercel), see
-[SETUP.md section 10](docs/SETUP.md#10-deploy-render--tidb-cloud--upstash--vercel).
+[SETUP.md section 10](backend/docs/SETUP.md#10-deploy-render--tidb-cloud--upstash--vercel).
 
 ---
 
 ## Configuration
 
 Secrets are **never** stored in `application.properties`. They come from environment variables, or locally from
-the git-ignored `.env` file in the project root (copy `.env.example`). Environment variables win over `.env`.
+the git-ignored `backend/.env` file (copy `backend/.env.example`). Environment variables win over `.env`.
 
 | Variable | Required | Purpose |
 |---|---|---|
@@ -198,7 +222,7 @@ library.dues-reminder.every-days=3
 ## Project structure
 
 ```
-src/main/java/com/example/LibraryManagement/librarymanagement/
+backend/src/main/java/com/example/LibraryManagement/librarymanagement/
 ├── Controller/     REST endpoints (thin: validate input, call a service, shape the response)
 ├── Service/        Business logic and transactions (issue/return, fines, registration, SMS, email, S3, ...)
 ├── Repository/     Spring Data JPA interfaces (+ custom JPQL and locking queries)
@@ -209,8 +233,8 @@ src/main/java/com/example/LibraryManagement/librarymanagement/
 ├── worker/         SQS consumer that sends issue/return emails through SES
 ├── exception/      Custom exceptions + GlobalExceptionHandler (one JSON error format)
 └── util/           PasswordPolicy, MobileNumber, LoginId, TemporaryPassword, OtpCode, Paging
-src/test/java/...   Unit, web-slice and repository tests (303 tests)
-docs/               Architecture, flows, API, setup, roadmap
+backend/src/test/java/...   Unit, web-slice and repository tests (303 tests)
+backend/docs/               Architecture, flows, API, setup, roadmap
 ```
 
 ---
@@ -218,6 +242,7 @@ docs/               Architecture, flows, API, setup, roadmap
 ## Running the tests
 
 ```bash
+cd backend
 ./mvnw test
 ```
 
@@ -231,13 +256,13 @@ One full-context integration test is skipped by default because it needs real in
 
 | Document | Read it when you want to... |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | understand layers, security, Redis, async email, the data model and design decisions |
-| [docs/FLOWS.md](docs/FLOWS.md) | see step-by-step sequence diagrams of every important use case |
-| [docs/API.md](docs/API.md) | find an endpoint, its role, request and response |
-| [docs/SETUP.md](docs/SETUP.md) | run it locally or on a server, and configure AWS and SMS |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | know what is done, what is missing and what to build next |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | contribute code |
-| [SECURITY.md](SECURITY.md) | report a vulnerability |
+| [backend/docs/ARCHITECTURE.md](backend/docs/ARCHITECTURE.md) | understand layers, security, Redis, async email, the data model and design decisions |
+| [backend/docs/FLOWS.md](backend/docs/FLOWS.md) | see step-by-step sequence diagrams of every important use case |
+| [backend/docs/API.md](backend/docs/API.md) | find an endpoint, its role, request and response |
+| [backend/docs/SETUP.md](backend/docs/SETUP.md) | run it locally or on a server, and configure AWS and SMS |
+| [backend/docs/ROADMAP.md](backend/docs/ROADMAP.md) | know what is done, what is missing and what to build next |
+| [backend/CONTRIBUTING.md](backend/CONTRIBUTING.md) | contribute code |
+| [backend/SECURITY.md](backend/SECURITY.md) | report a vulnerability |
 
 ---
 
@@ -245,7 +270,7 @@ One full-context integration test is skipped by default because it needs real in
 
 The backend features are complete and tested. Before calling it "production" you still need to finish the
 hardening items: database migrations, CI, Docker and a few others. The full list is in
-[docs/ROADMAP.md](docs/ROADMAP.md). The React frontend lives in a separate repository and already uses the
+[backend/docs/ROADMAP.md](backend/docs/ROADMAP.md). The React frontend (`frontend/`) already uses the
 `/api/v1` API, including onboarding, counter issuing and fee collection.
 
 ## License
