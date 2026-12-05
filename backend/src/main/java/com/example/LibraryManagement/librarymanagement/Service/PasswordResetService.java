@@ -1,5 +1,6 @@
 package com.example.LibraryManagement.librarymanagement.Service;
 
+import com.example.LibraryManagement.librarymanagement.util.AppLink;
 import com.example.LibraryManagement.librarymanagement.Entity.User;
 import com.example.LibraryManagement.librarymanagement.Repository.UserRepository;
 import com.example.LibraryManagement.librarymanagement.exception.BadRequestException;
@@ -57,6 +58,10 @@ public class PasswordResetService {
     private final SmsService smsService;
     private final String libraryName;
 
+    /** Web app address for links in emails and SMS (FRONTEND_URL); empty = messages carry no link. */
+    @Value("${library.frontend-url:}")
+    private String frontendUrl;
+
     public PasswordResetService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                                 StringRedisTemplate redis, ObjectMapper objectMapper, SmsService smsService,
                                 @Value("${library.name:City Library}") String libraryName) {
@@ -95,8 +100,9 @@ public class PasswordResetService {
         String otp = OtpCode.generate();
         save(key, new ResetState(otp, 0, current == null ? 1 : current.sends() + 1, now));
 
-        String text = otp + " is your " + libraryName + " password reset code. Valid for "
-                + OTP_VALID.toMinutes() + " minutes. If you did not ask for it, ignore this SMS.";
+        String text = AppLink.sms(otp + " is your " + libraryName + " password reset code. Valid for "
+                + OTP_VALID.toMinutes() + " minutes. If you did not ask for it, ignore this SMS.",
+                frontendUrl, AppLink.LOGIN);
         if (smsService.sendSms(user.getMobileNumber(), text).isEmpty()) {
             log.error("Password reset OTP could not be sent to {}", MobileNumber.mask(user.getMobileNumber()));
         }
@@ -141,8 +147,9 @@ public class PasswordResetService {
         user.setMustChangePassword(false);
         userRepository.save(user);
 
-        smsService.sendSms(user.getMobileNumber(), "Your " + libraryName
-                + " password was just changed. If this was not you, contact the librarian immediately.");
+        smsService.sendSms(user.getMobileNumber(), AppLink.sms("Your " + libraryName
+                + " password was just changed. If this was not you, contact the librarian immediately.",
+                frontendUrl, AppLink.LOGIN));
 
         return Map.of("success", true, "message", "Password changed. You can log in with your new password now.");
     }

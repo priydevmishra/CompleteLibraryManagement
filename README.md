@@ -192,6 +192,7 @@ the git-ignored `backend/.env` file (copy `backend/.env.example`). Environment v
 | `REDIS_URL` | no (`redis://localhost:6379`) | Redis address. Upstash: `rediss://default:<password>@<host>.upstash.io:6379` |
 | `CORS_ALLOWED_ORIGINS` | in production | Comma-separated frontend URLs allowed to call the API, e.g. `https://my-library.vercel.app` |
 | `PORT` | no (`8080`) | HTTP port (Render sets it) |
+| `FRONTEND_URL` | no (the Vercel site) | Web app address. Emails and SMS to students end with a link to it (login, my books, dues). Empty = no link |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | no | Leave empty to use the default AWS chain (IAM role, `~/.aws`) |
 | `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_SQS_ISSUE_RETURN_QUEUE_URL` | for AWS features | Your own bucket and email queue (no defaults; the email worker stays idle when unset) |
 | `AWS_S3_SIGNED_URL_DURATION` | no (`PT12H`) | How long image links in API responses work (the bucket stays private; max 7 days) |
@@ -233,7 +234,7 @@ backend/src/main/java/com/example/LibraryManagement/librarymanagement/
 ├── worker/         SQS consumer that sends issue/return emails through SES
 ├── exception/      Custom exceptions + GlobalExceptionHandler (one JSON error format)
 └── util/           PasswordPolicy, MobileNumber, LoginId, TemporaryPassword, OtpCode, Paging
-backend/src/test/java/...   Unit, web-slice and repository tests (304 tests)
+backend/src/test/java/...   Unit, web-slice and repository tests (312 tests)
 backend/docs/               Architecture, flows, API, setup, roadmap
 ```
 

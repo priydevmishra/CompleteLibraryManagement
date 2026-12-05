@@ -1,5 +1,6 @@
 package com.example.LibraryManagement.librarymanagement.Service;
 
+import com.example.LibraryManagement.librarymanagement.util.AppLink;
 import com.example.LibraryManagement.librarymanagement.DTO.RequestDTO.StudentRegistrationRequestDTO;
 import com.example.LibraryManagement.librarymanagement.Entity.User;
 import com.example.LibraryManagement.librarymanagement.Repository.UserRepository;
@@ -64,6 +65,10 @@ public class StudentRegistrationService {
     private final ObjectMapper objectMapper;
     private final SmsService smsService;
     private final String libraryName;
+
+    /** Web app address for links in emails and SMS (FRONTEND_URL); empty = messages carry no link. */
+    @Value("${library.frontend-url:}")
+    private String frontendUrl;
     private final MembershipService membershipService;
 
     public StudentRegistrationService(UserRepository userRepository, PasswordEncoder passwordEncoder,
@@ -191,9 +196,10 @@ public class StudentRegistrationService {
 
         boolean smsSent = true;
         try {
-            smsService.sendOrThrow(saved.getMobileNumber(), "Welcome to " + libraryName + "! Your account is ready. Login: "
-                    + saved.getEmail() + " Temporary password: " + temporaryPassword
-                    + " You will be asked to change it when you first log in.");
+            smsService.sendOrThrow(saved.getMobileNumber(), AppLink.sms("Welcome to " + libraryName
+                    + "! Your account is ready. Login: " + saved.getEmail() + " Temporary password: "
+                    + temporaryPassword + " You will be asked to change it when you first log in.",
+                    frontendUrl, AppLink.LOGIN));
         } catch (Exception e) {
             // the account exists; the librarian still sees the password below and can hand it over
             smsSent = false;
@@ -226,8 +232,9 @@ public class StudentRegistrationService {
     }
 
     private String otpMessage(String otp) {
-        return "Hi, for your " + libraryName + " registration, please share the number " + otp
-                + " with the librarian within the next " + OTP_VALID.toMinutes() + " mins.";
+        return AppLink.sms("Hi, for your " + libraryName + " registration, please share the number " + otp
+                + " with the librarian within the next " + OTP_VALID.toMinutes() + " mins.",
+                frontendUrl, AppLink.LOGIN);
     }
 
 

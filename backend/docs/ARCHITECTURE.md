@@ -473,7 +473,7 @@ If you run **more than one instance**, the daily jobs run on every instance. Add
 | Repository | `@DataJpaTest` on H2 | `SearchQueriesTest`: JPQL search and filter queries |
 | HTTP client | `MockRestServiceServer` | `SmsServiceTest`: auth header, JSON body, error handling |
 
-The suite has 304 tests and runs in seconds with no external infrastructure.
+The suite has 312 tests and runs in seconds with no external infrastructure.
 
 ---
 

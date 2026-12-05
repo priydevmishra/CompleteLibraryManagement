@@ -1,5 +1,6 @@
 package com.example.LibraryManagement.librarymanagement.Service;
 
+import com.example.LibraryManagement.librarymanagement.util.AppLink;
 import java.util.UUID;
 
 import com.example.LibraryManagement.librarymanagement.DTO.IssueStatus;
@@ -70,6 +71,10 @@ public class IssueRecordService {
 
     @Value("${library.name:City Library}")
     private String libraryName;
+
+    /** Web app address for links in emails and SMS (FRONTEND_URL); empty = messages carry no link. */
+    @Value("${library.frontend-url:}")
+    private String frontendUrl;
 
 
     private IssueRecordResponseDTO mapToDto(IssueRecord record) {
@@ -187,6 +192,8 @@ public class IssueRecordService {
 
         <p>Please ensure the book is returned on or before the due date to avoid late fees.</p>
 
+        %s
+
         <div style="margin-top:20px; text-align:center; color:#6b7280; font-size:13px;">
             © %d %s — All Rights Reserved
         </div>
@@ -201,6 +208,7 @@ public class IssueRecordService {
                 issueTime,
                 record.getDueDate(),
                 record.getId(),
+                AppLink.emailButton(frontendUrl, AppLink.MY_BOOKS, "See my books"),
                 LocalDate.now().getYear(),
                 libraryName
         );
@@ -310,6 +318,8 @@ public class IssueRecordService {
 
     <p>If anything looks incorrect, please contact the library administration.</p>
 
+    %s
+
     <div style="margin-top:20px; text-align:center; color:#6b7280; font-size:13px;">
         © %d %s — All Rights Reserved
     </div>
@@ -325,6 +335,7 @@ public class IssueRecordService {
                 lateDays,
                 fine,
                 record.getId(),
+                AppLink.emailButton(frontendUrl, AppLink.MY_BOOKS, "See my books and fines"),
                 LocalDate.now().getYear(),
                 libraryName
         );

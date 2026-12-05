@@ -1,5 +1,6 @@
 package com.example.LibraryManagement.librarymanagement.Service;
 
+import com.example.LibraryManagement.librarymanagement.util.AppLink;
 import com.example.LibraryManagement.librarymanagement.Entity.Notification;
 import com.example.LibraryManagement.librarymanagement.Entity.User;
 import com.example.LibraryManagement.librarymanagement.Repository.NotificationRepository;
@@ -46,6 +47,10 @@ public class MonthlyDuesReminderService {
     private final SmsService smsService;
     private final String libraryName;
     private final int everyDays;
+
+    /** Web app address for links in emails and SMS (FRONTEND_URL); empty = messages carry no link. */
+    @Value("${library.frontend-url:}")
+    private String frontendUrl;
 
     public MonthlyDuesReminderService(UserRepository userRepository, NotificationRepository notificationRepository,
                                       MembershipService membershipService, FineService fineService,
@@ -120,7 +125,7 @@ public class MonthlyDuesReminderService {
                 emails++;
             }
             if (user.getMobileNumber() != null) {
-                if (smsService.sendSms(user.getMobileNumber(), smsText(user, fee, fine)).isPresent()) {
+                if (smsService.sendSms(user.getMobileNumber(), AppLink.sms(smsText(user, fee, fine), frontendUrl, AppLink.DUES)).isPresent()) {
                     sms++;
                 } else {
                     smsFailed++;
@@ -180,11 +185,13 @@ public class MonthlyDuesReminderService {
                   <table style="border-collapse:collapse; width:100%%;">%s</table>
                   <p>Please pay in cash at the library counter. Fines on books that are still overdue keep growing
                      until the books are returned.</p>
+                  %s
                   <p style="color:#6b7280; font-size:13px;">If you have already paid, please ignore this email.</p>
                 </div>
                 </body></html>
                 """.formatted(HtmlUtils.htmlEscape(nullToEmpty(user.getName())),
-                HtmlUtils.htmlEscape(libraryName), rows);
+                HtmlUtils.htmlEscape(libraryName), rows,
+                AppLink.emailButton(frontendUrl, AppLink.DUES, "See my dues"));
     }
 
     private static String row(String label, long amount) {

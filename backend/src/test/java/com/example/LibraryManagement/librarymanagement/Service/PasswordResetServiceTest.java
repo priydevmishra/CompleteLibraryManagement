@@ -24,6 +24,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.AdditionalMatchers.and;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -106,6 +107,16 @@ class PasswordResetServiceTest {
         service.requestReset(EMAIL);
 
         verify(sms, times(1)).sendSms(eq(MOBILE), anyString());
+    }
+
+    @Test
+    void smsMessagesLinkToTheAppWhenAFrontendUrlIsSet() {
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "frontendUrl", "https://app.test/");
+        service.requestReset(EMAIL);
+        verify(sms).sendSms(eq(MOBILE), contains("Open the app: https://app.test/login"));
+
+        service.resetPassword(EMAIL, sentOtp(), STRONG);
+        verify(sms).sendSms(eq(MOBILE), and(contains("password was just changed"), contains("https://app.test/login")));
     }
 
     @Test

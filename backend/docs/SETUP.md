@@ -115,7 +115,7 @@ out).
 ./mvnw test
 ```
 
-No MySQL, Redis or AWS is needed. Expect 304 tests: all pass and 1 is skipped (the full-context smoke test).
+No MySQL, Redis or AWS is needed. Expect 312 tests: all pass and 1 is skipped (the full-context smoke test).
 
 ## 8. Production checklist
 
@@ -201,6 +201,10 @@ the heap small enough for the free 512 MB instance. Change the JVM flags with a 
 In Render, set `CORS_ALLOWED_ORIGINS` to the Vercel URL, e.g. `https://my-library.vercel.app`, and save (Render
 redeploys). Several URLs are comma-separated. Patterns such as `https://my-library-*.vercel.app` allow
 Vercel preview deployments too. Never use `*`.
+
+Emails and SMS to students end with a link to the web app (`/login`, `/my-books` or `/dues`). The address
+comes from `FRONTEND_URL`, which defaults to `https://completelibrarymanagement.vercel.app`. Set it on Render if
+the frontend moves to another domain.
 
 **Good to know about the free plans**
 - A free Render service **sleeps after 15 minutes without traffic**. The first request then takes about a

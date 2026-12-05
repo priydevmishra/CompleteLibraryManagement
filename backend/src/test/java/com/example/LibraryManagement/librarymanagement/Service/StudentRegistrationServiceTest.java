@@ -83,6 +83,13 @@ class StudentRegistrationServiceTest {
     // ---------------------------------------------------------------- step 1
 
     @Test
+    void otpSmsLinksToTheAppWhenAFrontendUrlIsSet() {
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "frontendUrl", "https://app.test");
+        service.start(request("98765 43210"));
+        verify(sms).sendOrThrow(eq("+919876543210"), contains("Open the app: https://app.test/login"));
+    }
+
+    @Test
     void startSendsOtpToTheNormalisedMobileAndSavesNothingYet() {
         Map<String, Object> body = service.start(request("98765 43210"));
 

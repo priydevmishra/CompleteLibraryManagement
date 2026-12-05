@@ -172,6 +172,15 @@ class MonthlyDuesReminderServiceTest {
     }
 
     @Test
+    void emailLinksToTheDuesPageWhenAFrontendUrlIsSet() {
+        assertThat(service.emailBody(student("Asha Rao", null), MembershipService.Dues.NONE, 10))
+                .doesNotContain("href=");                       // no FRONTEND_URL, no link
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "frontendUrl", "https://app.test");
+        assertThat(service.emailBody(student("Asha Rao", null), MembershipService.Dues.NONE, 10))
+                .contains("href=\"https://app.test/dues\"");
+    }
+
+    @Test
     void namesAreEscapedInTheEmail() {
         User evil = student("<script>x</script>", null);
         assertThat(service.emailBody(evil, MembershipService.Dues.NONE, 10)).doesNotContain("<script>");

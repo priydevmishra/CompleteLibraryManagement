@@ -243,6 +243,22 @@ class IssueRecordServiceTest {
         }
 
         @Test
+        void issueEmailGoesToTheStudentWithALinkToTheirBooks() {
+            ReflectionTestUtils.setField(service, "frontendUrl", "https://app.test");
+            when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 2, true)));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
+
+            service.issueTheBook(student.getId(), 10L);
+            commit();
+
+            org.mockito.ArgumentCaptor<SendMessageRequest> sent = org.mockito.ArgumentCaptor.forClass(SendMessageRequest.class);
+            verify(sqsClient).sendMessage(sent.capture());
+            assertThat(sent.getValue().messageBody())
+                    .contains("\"email\":\"" + student.getEmail() + "\"")
+                    .contains("https://app.test/my-books");
+        }
+
+        @Test
         void sqsFailureAfterCommitDoesNotBreakTheRequest() {
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 2, true)));
             when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
