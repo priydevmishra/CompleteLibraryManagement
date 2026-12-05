@@ -1,6 +1,7 @@
 # Library Management System: Frontend
 
-React frontend for the [Library Management backend](../librarymanagement) (Spring Boot).
+React frontend for the [Library Management backend](../backend) (Spring Boot). Both live in this monorepo:
+this app in `frontend/`, the API in `backend/`.
 One app, two dashboards: **students** see the books issued to them and track their dues, and
 **librarians** run the counter (issuing and returns, catalogue, students, fines and membership fees).
 
@@ -41,6 +42,7 @@ Built with React 19, React Router 7, Tailwind CSS 4 and Vite. Plain JavaScript, 
 You need Node 20+ and the backend running on `http://localhost:8080`.
 
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
@@ -48,7 +50,7 @@ npm run dev
 Open http://localhost:5173. In development Vite forwards every `/api` request to the backend
 (see `vite.config.js`), so there is no CORS setup and nothing to configure.
 
-Log in with the bootstrap admin from the backend's `.env` (`BOOTSTRAP_ADMIN_*`). Students are
+Log in with the bootstrap admin from `backend/.env` (`BOOTSTRAP_ADMIN_*`). Students are
 created from **Students → Register student**. Anyone can log in, or reset their password, with either their
 email or their mobile number.
 
@@ -75,7 +77,8 @@ npm run lint      # oxlint
 
 ### Deploy on Vercel
 
-1. Import the repository in Vercel (framework preset *Vite*; build command `npm run build`, output `dist`).
+1. Import the repository in Vercel and set **Root Directory** to `frontend` (framework preset *Vite*; build
+   command `npm run build`, output `dist`).
 2. Nothing to set: `.env.production` already points production builds at the backend on Render
    (`https://completelibrarymanagement.onrender.com`). To use another backend, change that file or set
    `VITE_API_URL` in the Vercel project settings (that wins over the file).

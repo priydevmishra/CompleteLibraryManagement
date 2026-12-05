@@ -34,7 +34,7 @@ This is a monorepo with one folder per app:
 ```
 .
 ├── backend/        Spring Boot API: src/, pom.xml, mvnw, Dockerfile, docs/
-├── frontend/       React + Vite web app (student and librarian dashboards)
+├── frontend/       React + Vite web app (student and librarian dashboards), see frontend/README.md
 ├── render.yaml     Render Blueprint for the backend (rootDir: backend)
 └── README.md       this page
 ```
