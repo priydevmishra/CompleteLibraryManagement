@@ -45,7 +45,7 @@ export default function Catalogue() {
 
   return (
     <>
-      <PageHeader title="Browse books" description="Search by title or author, then borrow from the book's page." />
+      <PageHeader title="Browse books" description="See what the library has. Ask the librarian at the counter to issue a book to you." />
 
       <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative flex-1">

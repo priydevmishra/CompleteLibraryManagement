@@ -1,46 +1,16 @@
-import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
-import { booksApi, issuesApi } from '../../api'
+import { ArrowLeft, Info } from 'lucide-react'
+import { booksApi } from '../../api'
 import { useAsync } from '../../hooks/useAsync'
-import { useToast } from '../../context/ToastContext'
-import Button from '../../components/ui/Button'
 import BookCover from '../../components/ui/BookCover'
 import { DetailList } from '../../components/ui/Card'
-import { ConfirmDialog } from '../../components/ui/Modal'
 import { ErrorState, Loader } from '../../components/ui/States'
-import { formatDate } from '../../utils/format'
-
-const LOAN_DAYS = 14
-
-function dueDateIfBorrowedToday() {
-  const d = new Date()
-  d.setDate(d.getDate() + LOAN_DAYS)
-  return formatDate(d)
-}
+import { LOAN_DAYS } from '../../utils/config'
 
 export default function BookDetails() {
   const { id } = useParams()
-  const toast = useToast()
   const book = useAsync(() => booksApi.get(id), [id])
   const similar = useAsync(() => booksApi.similar(id), [id])
-  const [confirming, setConfirming] = useState(false)
-  const [borrowing, setBorrowing] = useState(false)
-
-  async function borrow() {
-    setBorrowing(true)
-    try {
-      const res = await issuesApi.borrow(Number(id))
-      toast.success(res?.message || 'Book issued. Collect it from the counter.')
-      book.reload()
-    } catch (err) {
-      toast.error(err.message)
-    } finally {
-      setBorrowing(false)
-      setConfirming(false)
-    }
-  }
-
   const back = (
     <Link to="/books" className="mb-4 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
       <ArrowLeft className="size-4" /> All books
@@ -71,12 +41,12 @@ export default function BookDetails() {
             />
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Button onClick={() => setConfirming(true)} disabled={!b.available}>
-              Borrow this book
-            </Button>
-            {!b.available && <span className="text-sm text-stone-500">All copies are out right now.</span>}
-          </div>
+          <p className="mt-6 flex items-start gap-2 rounded-md bg-stone-50 px-3 py-2.5 text-sm text-stone-600">
+            <Info className="mt-0.5 size-4 shrink-0 text-stone-400" />
+            {b.available
+              ? 'Want to read it? Ask the librarian at the counter to issue it to you.'
+              : 'All copies are out right now. Ask the librarian when one is back.'}
+          </p>
         </div>
       </div>
 
@@ -93,16 +63,6 @@ export default function BookDetails() {
           </div>
         </section>
       )}
-
-      <ConfirmDialog
-        open={confirming}
-        title="Borrow this book?"
-        message={`"${b.title}" will be issued to you. Please return it by ${dueDateIfBorrowedToday()} to avoid a fine of ₹5 per day.`}
-        confirmLabel="Borrow"
-        loading={borrowing}
-        onConfirm={borrow}
-        onClose={() => setConfirming(false)}
-      />
     </>
   )
 }

@@ -3,11 +3,8 @@ import { Link } from 'react-router-dom'
 import { BookOpen } from 'lucide-react'
 import { issuesApi } from '../../api'
 import { useAsync } from '../../hooks/useAsync'
-import { useToast } from '../../context/ToastContext'
-import Button from '../../components/ui/Button'
 import { PageHeader, Tabs } from '../../components/ui/Card'
 import { LoanBadge } from '../../components/ui/Badge'
-import { ConfirmDialog } from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Loader } from '../../components/ui/States'
 import { Table, Td, Th } from '../../components/ui/Table'
@@ -22,35 +19,17 @@ const tabs = [
 ]
 
 export default function MyBooks() {
-  const toast = useToast()
   const [status, setStatus] = useState('active')
   const [page, setPage] = useState(0)
-  const [returning, setReturning] = useState(null)
-  const [busy, setBusy] = useState(false)
 
   const loans = useAsync(() => issuesApi.mine({ status, page, size: 10 }), [status, page])
 
-  async function confirmReturn() {
-    setBusy(true)
-    try {
-      const res = await issuesApi.returnBook(returning.issueRecordId)
-      toast.success(
-        res.fine > 0
-          ? `Returned ${res.lateDays} days late. A fine of ${rupees(res.fine)} was added.`
-          : 'Returned on time. Thank you!',
-      )
-      setReturning(null)
-      loans.reload()
-    } catch (err) {
-      toast.error(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
     <>
-      <PageHeader title="My books" description="Books you have borrowed, and when they are due." />
+      <PageHeader
+        title="My books"
+        description="Books the librarian has issued to you, and when they are due. Hand them back at the counter."
+      />
 
       <div className="mb-4">
         <Tabs
@@ -72,18 +51,17 @@ export default function MyBooks() {
           <EmptyState
             icon={BookOpen}
             title={status === 'overdue' ? 'Nothing overdue' : 'No books here'}
-            action={status === 'active' && <Link to="/books" className="text-sm font-medium hover:underline">Find a book</Link>}
+            action={status === 'active' && <Link to="/books" className="text-sm font-medium hover:underline">Browse books</Link>}
           />
         ) : (
           <Table>
             <thead>
               <tr>
                 <Th>Book</Th>
-                <Th>Borrowed</Th>
+                <Th>Issued</Th>
                 <Th>Due</Th>
                 <Th>Status</Th>
                 <Th className="text-right">Fine</Th>
-                <Th />
               </tr>
             </thead>
             <tbody>
@@ -121,13 +99,6 @@ export default function MyBooks() {
                         <span className="text-stone-400">—</span>
                       )}
                     </Td>
-                    <Td className="text-right">
-                      {st !== 'returned' && (
-                        <Button variant="secondary" size="sm" onClick={() => setReturning(loan)}>
-                          Return
-                        </Button>
-                      )}
-                    </Td>
                   </tr>
                 )
               })}
@@ -136,16 +107,6 @@ export default function MyBooks() {
         )}
         <Pagination page={loans.data} onChange={setPage} />
       </div>
-
-      <ConfirmDialog
-        open={Boolean(returning)}
-        title="Return this book?"
-        message={`Hand "${returning?.title}" over at the counter after confirming. Late days are charged at ₹5 per day.`}
-        confirmLabel="Confirm return"
-        loading={busy}
-        onConfirm={confirmReturn}
-        onClose={() => setReturning(null)}
-      />
     </>
   )
 }

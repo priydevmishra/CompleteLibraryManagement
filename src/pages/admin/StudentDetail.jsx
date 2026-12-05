@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, MessageSquare } from 'lucide-react'
+import { ArrowLeft, BookUp, MessageSquare } from 'lucide-react'
 import { issuesApi, notificationsApi, usersApi } from '../../api'
 import { useAsync } from '../../hooks/useAsync'
 import { useToast } from '../../context/ToastContext'
 import { FineItemsTable, MembershipPayments, MembershipStatus } from '../../components/DuesTables'
+import IssueBookDialog from '../../components/IssueBookDialog'
 import Avatar from '../../components/ui/Avatar'
 import Badge, { LoanBadge } from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
@@ -251,9 +252,26 @@ function MembershipCard({ userId }) {
   )
 }
 
-function LoansCard({ userId }) {
+function LoansCard({ userId, onReturned }) {
+  const toast = useToast()
   const [page, setPage] = useState(0)
+  const [returning, setReturning] = useState(null)
+  const [busy, setBusy] = useState(false)
   const loans = useAsync(() => issuesApi.search({ userId, status: 'all', page, size: 8 }), [userId, page])
+
+  async function confirmReturn() {
+    setBusy(true)
+    try {
+      const res = await issuesApi.returnBook(returning.issueRecordId)
+      toast.success(res.fine > 0 ? `Returned ${res.lateDays} days late. Fine: ${rupees(res.fine)}.` : 'Returned on time.')
+      setReturning(null)
+      onReturned?.()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <Card title="Borrowing history" bodyClassName="">
@@ -262,7 +280,7 @@ function LoansCard({ userId }) {
       ) : loans.error ? (
         <ErrorState error={loans.error} onRetry={loans.reload} />
       ) : loans.data.content.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-stone-500">Hasn't borrowed anything yet.</p>
+        <p className="px-5 py-6 text-sm text-stone-500">No book has been issued to them yet.</p>
       ) : (
         <Table>
           <thead>
@@ -272,6 +290,7 @@ function LoansCard({ userId }) {
               <Th>Due</Th>
               <Th>Status</Th>
               <Th className="text-right">Fine</Th>
+              <Th />
             </tr>
           </thead>
           <tbody>
@@ -286,12 +305,28 @@ function LoansCard({ userId }) {
                 <Td className="tabular text-right">
                   {r.fine > 0 ? `${rupees(r.fine)}${r.paidFine ? ' · paid' : ''}` : <span className="text-stone-400">—</span>}
                 </Td>
+                <Td className="text-right">
+                  {!r.isReturn && (
+                    <Button variant="secondary" size="sm" onClick={() => setReturning(r)}>
+                      Book back
+                    </Button>
+                  )}
+                </Td>
               </tr>
             ))}
           </tbody>
         </Table>
       )}
       <Pagination page={loans.data} onChange={setPage} />
+      <ConfirmDialog
+        open={Boolean(returning)}
+        title="Book handed back?"
+        message={`Confirm you have "${returning?.title}" back. It goes back on the shelf, and any late fine is calculated automatically.`}
+        confirmLabel="Mark returned"
+        loading={busy}
+        onConfirm={confirmReturn}
+        onClose={() => setReturning(null)}
+      />
     </Card>
   )
 }
@@ -304,6 +339,9 @@ export default function StudentDetail() {
   const [messaging, setMessaging] = useState(false)
   const [confirm, setConfirm] = useState(null) // 'block' | 'unblock' | 'delete'
   const [busy, setBusy] = useState(false)
+  const [issuing, setIssuing] = useState(false)
+  const [version, setVersion] = useState(0) // bump to reload fines and loans after an issue or return
+  const refresh = () => setVersion((v) => v + 1)
 
   const back = (
     <Link to="/admin/students" className="mb-4 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
@@ -367,6 +405,14 @@ export default function StudentDetail() {
           </Button>
           {!isLibrarian && (
             <>
+              <Button
+                size="sm"
+                onClick={() => setIssuing(true)}
+                disabled={u.locked}
+                title={u.locked ? 'Unblock the account to issue books' : undefined}
+              >
+                <BookUp className="size-3.5" /> Issue a book
+              </Button>
               <Button variant="secondary" size="sm" onClick={() => setConfirm(u.locked ? 'unblock' : 'block')}>
                 {u.locked ? 'Unblock' : 'Block'}
               </Button>
@@ -379,12 +425,13 @@ export default function StudentDetail() {
       </div>
 
       <div className="grid gap-6">
-        <FinesCard userId={u.id} />
+        <FinesCard key={`fines-${version}`} userId={u.id} />
         <MembershipCard userId={u.id} />
-        <LoansCard userId={u.id} />
+        <LoansCard key={`loans-${version}`} userId={u.id} onReturned={refresh} />
       </div>
 
       {messaging && <MessageModal user={u} onClose={() => setMessaging(false)} />}
+      {issuing && <IssueBookDialog student={u} onClose={() => setIssuing(false)} onIssued={refresh} />}
       {confirm && (
         <ConfirmDialog
           open

@@ -40,7 +40,7 @@ export default function Students() {
             setQuery(e.target.value)
             setPage(0)
           }}
-          placeholder="Search name or email"
+          placeholder="Search name, email or mobile"
           className="h-9 w-full rounded-md border border-stone-300 bg-white pr-3 pl-9 text-sm placeholder:text-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none"
         />
       </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeftRight, Search } from 'lucide-react'
+import { ArrowLeftRight, BookUp, Search } from 'lucide-react'
 import { issuesApi } from '../../api'
 import { useAsync } from '../../hooks/useAsync'
 import { useDebounce } from '../../hooks/useDebounce'
@@ -9,6 +9,7 @@ import Button from '../../components/ui/Button'
 import { PageHeader, Tabs } from '../../components/ui/Card'
 import { LoanBadge } from '../../components/ui/Badge'
 import { ConfirmDialog } from '../../components/ui/Modal'
+import IssueBookDialog from '../../components/IssueBookDialog'
 import Pagination from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Loader } from '../../components/ui/States'
 import { Table, Td, Th } from '../../components/ui/Table'
@@ -25,8 +26,9 @@ const tabs = [
 // what each confirm dialog says and does
 const actions = {
   return: {
-    title: 'Mark as returned?',
-    message: (r) => `"${r.title}" from ${r.studentName}. Any late fine is calculated automatically.`,
+    title: 'Book handed back?',
+    message: (r) =>
+      `Confirm you have "${r.title}" back from ${r.studentName}. It goes back on the shelf, and any late fine is calculated automatically.`,
     label: 'Mark returned',
     run: (r) => issuesApi.returnBook(r.issueRecordId),
     done: (res) => (res.fine > 0 ? `Returned ${res.lateDays} days late. Fine: ${rupees(res.fine)}.` : 'Returned on time.'),
@@ -49,6 +51,7 @@ export default function Circulation() {
   const q = useDebounce(query)
 
   const [pending, setPending] = useState(null) // {type, record}
+  const [issuing, setIssuing] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const records = useAsync(() => issuesApi.search({ status, q, page, size: 15 }), [status, q, page])
@@ -79,7 +82,15 @@ export default function Circulation() {
 
   return (
     <>
-      <PageHeader title="Circulation" description="Every book that has been issued, and its fine." />
+      <PageHeader
+        title="Circulation"
+        description="Issue books at the counter, take them back, and collect fines."
+        actions={
+          <Button onClick={() => setIssuing(true)}>
+            <BookUp className="size-4" /> Issue a book
+          </Button>
+        }
+      />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs
@@ -189,12 +200,15 @@ export default function Circulation() {
       </div>
 
       <p className="mt-3 text-xs text-stone-500">
-        Students borrow books from their own account. To see one student's full history, open them from{' '}
+        Only you can issue and take back books; students see their books on their own dashboard. To see one student's
+        full history, open them from{' '}
         <Link to="/admin/students" className="underline underline-offset-2">
           Students
         </Link>
         .
       </p>
+
+      {issuing && <IssueBookDialog onClose={() => setIssuing(false)} onIssued={records.reload} />}
 
       {pending && (
         <ConfirmDialog

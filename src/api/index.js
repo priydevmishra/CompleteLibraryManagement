@@ -63,7 +63,8 @@ function categoryForm(category, cover) {
 }
 
 export const issuesApi = {
-  borrow: (bookId) => request('/api/v1/issues', { method: 'POST', body: { bookId } }),
+  // librarian only: hand a book to a student at the counter
+  issue: (userId, bookId) => request('/api/v1/issues', { method: 'POST', body: { userId, bookId } }),
   returnBook: (id) => request(`/api/v1/issues/${id}/return`, { method: 'POST' }),
   mine: (params) => request('/api/v1/issues/me', { params }),
   search: (params) => request('/api/v1/issues', { params }),
