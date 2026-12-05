@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import com.example.LibraryManagement.librarymanagement.DTO.ResponseDTO.SavedBookResponseDTO;
 import com.example.LibraryManagement.librarymanagement.Entity.User;
 import com.example.LibraryManagement.librarymanagement.Service.*;
+import com.example.LibraryManagement.librarymanagement.config.CORSConfig;
 import com.example.LibraryManagement.librarymanagement.config.SecurityConfig;
 import com.example.LibraryManagement.librarymanagement.exception.ConflictException;
 import com.example.LibraryManagement.librarymanagement.exception.ResourceNotFoundException;
@@ -36,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * with all services mocked. No database, Redis or AWS needed.
  */
 @WebMvcTest
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, CORSConfig.class})
 class SecurityWebTest {
 
     private static final UUID USER_5 = UUID.fromString("00000000-0000-0000-0000-000000000005");
@@ -57,6 +58,39 @@ class SecurityWebTest {
     @MockitoBean private SmsService smsService;
     @MockitoBean private JWTService jwtService;
     @MockitoBean private UserDetailsService userDetailsService;
+
+    // ------------------------------------------------------------------
+    /** Default origins from application.properties (CORS_ALLOWED_ORIGINS not set): localhost:5173 is allowed. */
+    @Nested
+    class Cors {
+
+        @Test
+        void preflightFromAllowedOriginIsAnsweredWithoutLogin() throws Exception {
+            mvc.perform(options("/api/v1/issues")
+                            .header("Origin", "http://localhost:5173")
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "authorization,content-type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+            verifyNoInteractions(issueRecordService);
+        }
+
+        @Test
+        void preflightFromOtherOriginIsRejected() throws Exception {
+            mvc.perform(options("/api/v1/issues")
+                            .header("Origin", "https://evil.example")
+                            .header("Access-Control-Request-Method", "POST"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+        }
+
+        @Test
+        void normalResponseCarriesTheCorsHeader() throws Exception {
+            mvc.perform(get("/api/v1/books/trending").header("Origin", "http://localhost:5173"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+        }
+    }
 
     // ------------------------------------------------------------------
     @Nested

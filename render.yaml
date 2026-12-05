@@ -1,0 +1,54 @@
+# Render Blueprint: Render -> New -> Blueprint -> pick this repository.
+# Render builds the Dockerfile and asks for every "sync: false" value once (they are never stored in git).
+# Full walkthrough: docs/SETUP.md, section 10.
+services:
+  - type: web
+    name: library-backend
+    runtime: docker
+    plan: free
+    region: singapore          # same region as the TiDB Cloud cluster (ap-southeast-1) keeps queries fast
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /v3/api-docs
+    autoDeploy: true
+    envVars:
+      # --- required ---
+      - key: DB_URL              # TiDB: jdbc:mysql://<host>:4000/<db>?sslMode=VERIFY_IDENTITY&enabledTLSProtocols=TLSv1.2,TLSv1.3
+        sync: false
+      - key: DB_USERNAME         # TiDB format: <prefix>.root
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_URL           # Upstash: rediss://default:<password>@<host>.upstash.io:6379 (rediss = TLS)
+        sync: false
+      - key: JWT_SECRET          # Render generates a random 32+ character secret
+        generateValue: true
+      - key: CORS_ALLOWED_ORIGINS  # your Vercel URL, e.g. https://my-library.vercel.app (no trailing slash)
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      # --- fixed settings ---
+      - key: SPRING_JPA_SHOW_SQL  # keep SQL out of the logs in production
+        value: "false"
+      # --- optional (leave empty to skip the feature) ---
+      - key: BOOTSTRAP_ADMIN_MOBILE
+        sync: false
+      - key: LIBRARY_NAME
+        sync: false
+      - key: LIBRARY_MONTHLY_FEE
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_S3_BUCKET
+        sync: false
+      - key: AWS_SQS_ISSUE_RETURN_QUEUE_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: SMSGATE_USERNAME
+        sync: false
+      - key: SMSGATE_PASSWORD
+        sync: false

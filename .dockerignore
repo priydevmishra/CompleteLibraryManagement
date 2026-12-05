@@ -1,0 +1,21 @@
+# Keep the build context small and never copy secrets into the image
+.git
+.gitignore
+.gitattributes
+.idea
+.vscode
+*.iml
+target
+db-backups
+docs
+*.md
+*.log
+
+# secrets: on Render they are environment variables
+.env
+.env.*
+local-secrets.properties
+
+Dockerfile
+.dockerignore
+render.yaml

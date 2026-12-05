@@ -39,9 +39,9 @@ Items marked **(good first issue)** are small and self-contained, good for new c
 |---|---|
 | ⬜ **Flyway** migrations, `ddl-auto=validate` | Repeatable schema changes. The UUID migration was done by hand |
 | ⬜ Turn off `show-sql`, set `spring.jpa.open-in-view=false`, remove the deprecated `MySQL8Dialect` | Noise, performance and warnings |
-| ⬜ Configurable CORS origins (`CORS_ALLOWED_ORIGINS`) | Hard-coded LAN IPs today **(good first issue)** |
+| ✅ Configurable CORS origins (`CORS_ALLOWED_ORIGINS`) | Applied by Spring Security, so preflights work cross-domain |
 | ⬜ Spring Boot **Actuator** (`/actuator/health`) | For load balancers and uptime checks **(good first issue)** |
-| ⬜ `Dockerfile` + `docker-compose.yml` (app + MySQL + Redis) | One-command start for contributors |
+| 🟡 `Dockerfile` + `docker-compose.yml` (app + MySQL + Redis) | `Dockerfile` and `render.yaml` are done (Render + TiDB Cloud + Upstash). A compose file for local development is still missing |
 | ⬜ **GitHub Actions** CI: `./mvnw test` on every PR | |
 | ⬜ Swagger "Authorize" button (JWT bearer scheme in the OpenAPI config) | **(good first issue)** |
 | ⬜ `dev` / `prod` Spring profiles | |

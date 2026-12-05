@@ -150,6 +150,8 @@ cp .env.example .env
   the password (you will be asked to), and start adding books and students.
 
 The step-by-step guide, including AWS, SMS and troubleshooting, is in [docs/SETUP.md](docs/SETUP.md).
+To deploy with Docker on Render (TiDB Cloud + Upstash, frontend on Vercel), see
+[SETUP.md section 10](docs/SETUP.md#10-deploy-render--tidb-cloud--upstash--vercel).
 
 ---
 
@@ -160,10 +162,12 @@ the git-ignored `.env` file in the project root (copy `.env.example`). Environme
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | password: yes | MySQL connection |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | password: yes | MySQL or TiDB Cloud connection |
 | `JWT_SECRET` | yes | HMAC key, at least 32 characters |
 | `JWT_EXPIRATION_SECONDS` | no (86400) | Token lifetime |
-| `REDIS_HOST`, `REDIS_PORT` | no | Redis location |
+| `REDIS_URL` | no (`redis://localhost:6379`) | Redis address. Upstash: `rediss://default:<password>@<host>.upstash.io:6379` |
+| `CORS_ALLOWED_ORIGINS` | in production | Comma-separated frontend URLs allowed to call the API, e.g. `https://my-library.vercel.app` |
+| `PORT` | no (`8080`) | HTTP port (Render sets it) |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | no | Leave empty to use the default AWS chain (IAM role, `~/.aws`) |
 | `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_SQS_ISSUE_RETURN_QUEUE_URL` | for AWS features | Your own bucket and email queue (no defaults; the email worker stays idle when unset) |
 | `AWS_S3_SIGNED_URL_DURATION` | no (`PT12H`) | How long image links in API responses work (the bucket stays private; max 7 days) |
@@ -205,7 +209,7 @@ src/main/java/com/example/LibraryManagement/librarymanagement/
 ├── worker/         SQS consumer that sends issue/return emails through SES
 ├── exception/      Custom exceptions + GlobalExceptionHandler (one JSON error format)
 └── util/           PasswordPolicy, MobileNumber, LoginId, TemporaryPassword, OtpCode, Paging
-src/test/java/...   Unit, web-slice and repository tests (297 tests)
+src/test/java/...   Unit, web-slice and repository tests (302 tests)
 docs/               Architecture, flows, API, setup, roadmap
 ```
 
