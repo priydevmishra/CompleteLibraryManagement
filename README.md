@@ -1,8 +1,8 @@
 # Library Management System: Frontend
 
 React frontend for the [Library Management backend](../librarymanagement) (Spring Boot).
-One app, two dashboards: **students** borrow books and track their dues, and **librarians**
-run the counter (circulation, catalogue, students, fines and membership fees).
+One app, two dashboards: **students** see the books issued to them and track their dues, and
+**librarians** run the counter (issuing and returns, catalogue, students, fines and membership fees).
 
 Built with React 19, React Router 7, Tailwind CSS 4 and Vite. Plain JavaScript, no UI kit.
 
@@ -11,19 +11,23 @@ Built with React 19, React Router 7, Tailwind CSS 4 and Vite. Plain JavaScript, 
 **Student**
 - Dashboard: books on loan with due dates, overdue count, fines and membership due, new arrivals
 - Browse books: search, filter by category and availability, sort, paging
-- Book page: details, "borrow" with the due date shown before confirming, similar books
-- My books: on loan / overdue / returned, with the fine on each loan
+- Book page: details, copies on the shelf, similar books. Students ask at the counter to get a book;
+  they can't issue or return books themselves
+- My books: on loan / overdue / returned, with the due date and the fine on each loan (view only)
 - Fines & fees: fine breakdown (unpaid vs still growing), membership months due, payment history
 - Notifications, profile (name and photo), change password
 
 **Librarian**
 - Overview: titles, members, books out, overdue list, latest loans, titles running low,
   and buttons to send due-date or monthly-dues reminders right away
-- Circulation: every loan with filters and search; mark returned, remind, collect a fine
+- Issue a book: pick the student (name, email or mobile number) and the book (title, author or ISBN;
+  a barcode scan plus Enter picks it), then confirm. Fine limits are shown before issuing
+- Circulation: every loan with filters and search; issue, mark returned, remind, collect a fine
 - Books: add, edit, cover upload, stock +/−, delete
 - Categories
-- Students: search, register a new student (3-step OTP wizard), student page with fines,
-  membership collection, borrowing history, message, block/unblock, delete
+- Students: search by name, email or mobile, register a new student (3-step OTP wizard), student
+  page with "Issue a book", fines, membership collection, loans with "Book back", message,
+  block/unblock, delete
 - Staff: list librarians and add a new one
 
 **Accounts**
@@ -44,7 +48,7 @@ npm run dev
 Open http://localhost:5173. In development Vite forwards every `/api` request to the backend
 (see `vite.config.js`), so there is no CORS setup and nothing to configure.
 
-Log in with the bootstrap admin from the backend's `local-secrets.properties`. Students are
+Log in with the bootstrap admin from the backend's `.env` (`BOOTSTRAP_ADMIN_*`). Students are
 created from **Students → Register student**. Anyone can log in, or reset their password, with either their
 email or their mobile number.
 
@@ -84,6 +88,7 @@ src/
 │   ├── layout/          AppLayout (sidebar + mobile drawer), AuthLayout, route guards
 │   ├── ui/              Button, Field, Modal, Table, Badge, Pagination, Card, BookCover, ...
 │   ├── DuesTables.jsx   fine items and membership payments (used by both roles)
+│   ├── IssueBookDialog.jsx  the librarian's "Issue a book" dialog (student + book pickers)
 │   └── PasswordChecklist.jsx
 ├── pages/
 │   ├── auth/            Login, ForgotPassword, ChangePassword
@@ -104,8 +109,8 @@ src/
   while the backend says the password must be changed.
 - **Dates.** The backend sends `LocalDate` as `2026-12-03`. These are parsed by hand, not with
   `new Date(string)`, so a due date never shifts by a day because of the browser's time zone.
-- **The backend decides.** Password rules, fine limits and borrowing rules are checked on the
-  server. The UI shows hints (for example the password checklist), but always displays the
+- **The backend decides.** Password rules, fine limits and issuing rules (and who may issue) are
+  checked on the server. The UI shows hints (for example the password checklist), but always displays the
   server's error message when something is refused.
 - **Money is cash at the counter.** Every "collect" button asks for confirmation and the result
   comes straight from the backend's audit (who collected, when).
