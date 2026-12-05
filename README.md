@@ -209,7 +209,7 @@ src/main/java/com/example/LibraryManagement/librarymanagement/
 ├── worker/         SQS consumer that sends issue/return emails through SES
 ├── exception/      Custom exceptions + GlobalExceptionHandler (one JSON error format)
 └── util/           PasswordPolicy, MobileNumber, LoginId, TemporaryPassword, OtpCode, Paging
-src/test/java/...   Unit, web-slice and repository tests (302 tests)
+src/test/java/...   Unit, web-slice and repository tests (303 tests)
 docs/               Architecture, flows, API, setup, roadmap
 ```
 

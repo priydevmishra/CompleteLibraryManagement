@@ -146,6 +146,15 @@ class SecurityWebTest {
         }
 
         @Test
+        void publicPathsAnswerHeadForUptimeMonitors() throws Exception {
+            mvc.perform(head("/api/v1/categories/top")).andExpect(status().isOk());
+            mvc.perform(head("/api/v1/books/recent")).andExpect(status().isOk());
+            mvc.perform(head("/api/v1/books/trending")).andExpect(status().isOk());
+            // HEAD does not open anything else
+            mvc.perform(head("/api/v1/books")).andExpect(status().isUnauthorized());
+        }
+
+        @Test
         void adminsPathNeedsLogin() throws Exception {
             mvc.perform(multipart("/api/v1/admins").file("data", "{}".getBytes()))
                     .andExpect(status().isUnauthorized());

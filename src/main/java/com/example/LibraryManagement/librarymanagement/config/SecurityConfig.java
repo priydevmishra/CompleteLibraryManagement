@@ -36,6 +36,13 @@ public class SecurityConfig {
 
     private static final ObjectMapper ERROR_WRITER = new ObjectMapper();
 
+    /** Public, read-only endpoints for the landing page (and for uptime pings). */
+    private static final String[] PUBLIC_READ_ONLY = {
+            "/api/v1/books/trending",
+            "/api/v1/books/recent",
+            "/api/v1/categories/top"
+    };
+
     private final JWTAuthenticationFilter jwtAuthenticationFilter;
 
     public SecurityConfig(JWTAuthenticationFilter jwtAuthenticationFilter){
@@ -52,12 +59,10 @@ public class SecurityConfig {
                     request
                             // login and logout (there is no public sign-up)
                             .requestMatchers("/api/v1/auth/**").permitAll()
-                            // public landing-page data (read only)
-                            .requestMatchers(HttpMethod.GET,
-                                    "/api/v1/books/trending",
-                                    "/api/v1/books/recent",
-                                    "/api/v1/categories/top"
-                            ).permitAll()
+                            // public landing-page data (read only). HEAD too: uptime monitors such as
+                            // UptimeRobot check with HEAD, and a 401 there would report the API as down
+                            .requestMatchers(HttpMethod.GET, PUBLIC_READ_ONLY).permitAll()
+                            .requestMatchers(HttpMethod.HEAD, PUBLIC_READ_ONLY).permitAll()
                             .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                             // second safety net on top of @PreAuthorize in AdminController
                             .requestMatchers("/api/v1/admins/**").hasRole("ADMIN")

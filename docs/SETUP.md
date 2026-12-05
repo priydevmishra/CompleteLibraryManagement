@@ -109,7 +109,7 @@ out).
 ./mvnw test
 ```
 
-No MySQL, Redis or AWS is needed. Expect 302 tests: all pass and 1 is skipped (the full-context smoke test).
+No MySQL, Redis or AWS is needed. Expect 303 tests: all pass and 1 is skipped (the full-context smoke test).
 
 ## 8. Production checklist
 
@@ -190,7 +190,7 @@ Vercel preview deployments too. Never use `*`.
 **Good to know about the free plans**
 - A free Render service **sleeps after 15 minutes without traffic**. The first request then takes about a
   minute, and the 09:00 / 10:00 reminder jobs don't run while it sleeps. Use a paid instance, or an uptime
-  pinger on `/v3/api-docs`, if the reminders matter.
+  pinger (e.g. UptimeRobot every 10 minutes on `/api/v1/categories/top`; GET and HEAD both work).
 - Images (S3), emails (SQS + SES) and SMS (SMSGate) work the same as locally once their variables are set.
   Without them the app still runs.
 - Test the image locally with the same settings:
