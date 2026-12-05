@@ -21,7 +21,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 /**
- * An "issue" = one book lent to one user.
+ * An "issue" = one book lent to one student.
+ * Only the librarian issues and takes back books, at the counter. Students can only see their own issues.
  *   status filter: all | active (still out) | overdue (still out, past due date) | returned
  */
 @RestController
@@ -39,21 +40,6 @@ public class IssueRecordController {
 
     // ---------------- ANY LOGGED-IN USER ----------------
 
-    // borrow a book. body: { "bookId": 12 }
-    @PostMapping
-    public ResponseEntity<MessageResponse> issueBook(@RequestBody IssueBookRequestDTO request) {
-        if (request == null || request.getBookId() == null) {
-            throw new BadRequestException("bookId is required");
-        }
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.issueTheBook(request.getBookId()));
-    }
-
-    // borrower or admin only (checked in the service)
-    @PostMapping("/{id}/return")
-    public ResponseEntity<Map<String, Object>> returnBook(@PathVariable Long id) {
-        return ResponseEntity.ok(service.returnTheBook(id));
-    }
-
     // my own issues:  GET /api/v1/issues/me?status=active&q=harry
     @GetMapping("/me")
     public ResponseEntity<Page<IssueRecordResponseDTO>> myIssues(
@@ -67,6 +53,24 @@ public class IssueRecordController {
     }
 
     // ---------------- ADMIN ONLY ----------------
+
+    // the librarian hands a book to a student at the counter. body: { "userId": "...", "bookId": 12 }
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping
+    public ResponseEntity<MessageResponse> issueBook(@RequestBody IssueBookRequestDTO request) {
+        if (request == null || request.getUserId() == null || request.getBookId() == null) {
+            throw new BadRequestException("userId and bookId are required");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.issueTheBook(request.getUserId(), request.getBookId()));
+    }
+
+    // the librarian got the book back at the counter
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{id}/return")
+    public ResponseEntity<Map<String, Object>> returnBook(@PathVariable Long id) {
+        return ResponseEntity.ok(service.returnTheBook(id));
+    }
 
     // all issues, every filter optional:  GET /api/v1/issues?status=overdue&userId=4&bookId=9&q=harry
     @PreAuthorize("hasRole('ADMIN')")

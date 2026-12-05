@@ -123,8 +123,8 @@ valid until they expire.
 
 | Method | Path | Role | Body / params | Response |
 |---|---|---|---|---|
-| POST | `` | 👤 | `{bookId}` | `201 {id, message, ...}` · `409` not available, already has a copy, or fine above the limit |
-| POST | `/{id}/return` | 👤 (borrower) or 🛡️ | none | `200 {issueRecordId, lateDays, fine, html, success}` · `403` not your record · `409` already returned |
+| POST | `` | 🛡️ | `{userId, bookId}` | `201 {issueRecordId, message, ...}` · `400` missing field or a librarian account · `404` unknown student or book · `409` no copy available, student blocked, already has a copy, or fine above the limit |
+| POST | `/{id}/return` | 🛡️ | none | `200 {issueRecordId, lateDays, fine, html, success}` · `409` already returned |
 | GET | `/me` | 👤 | `status` = `all`\|`active`\|`overdue`\|`returned`, `q`, paging (default sort `id desc`) | page of `IssueRecordResponseDTO` |
 | GET | `` | 🛡️ | `status`, `userId` (UUID), `bookId`, `q`, paging | page of `IssueRecordResponseDTO` |
 | GET | `/{id}` | 🛡️ | none | `IssueRecordResponseDTO` |

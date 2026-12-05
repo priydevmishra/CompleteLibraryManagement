@@ -98,8 +98,8 @@ The filters combine, e.g. `GET /api/v1/books?q=potter&categoryId=3&available=tru
 
 | Old | New |
 |---|---|
-| `POST /issuerecord/issuethebook/{bookId}` | `POST /api/v1/issues`, body `{ "bookId": 12 }`. Returns 201 |
-| `POST /issuerecord/returnthebook/{id}` | `POST /api/v1/issues/{id}/return` |
+| `POST /issuerecord/issuethebook/{bookId}` | `POST /api/v1/issues`, body `{ "userId": "<student id>", "bookId": 12 }`. Returns 201. **Librarian only** (students get 403) |
+| `POST /issuerecord/returnthebook/{id}` | `POST /api/v1/issues/{id}/return`. **Librarian only** |
 | `GET /issuerecord/active-user` | `GET /api/v1/issues/me?status=active` |
 | `GET /issuerecord/history?keyword=` | `GET /api/v1/issues/me?q=` (own records only) |
 | `GET /issuerecord/active` (ADMIN) | `GET /api/v1/issues?status=active` |
@@ -148,9 +148,11 @@ Frontend files to update: `src/services/api.js`, `src/api/authApi.js`, `src/api/
 
 ## 5. Borrowing rules, fines and passwords (added later)
 
-### Borrowing rules (`POST /api/v1/issues`)
-- **One copy per book.** A user who still has a book can't borrow the same book again until it is returned. → **409** `"You already have '<title>'. Return it before borrowing it again."`
-- **Fine limit.** If the user's total fine is **more than ₹500**, they can't borrow anything. → **409** `"You cannot borrow books: your fine is ₹620, which is more than the ₹500 limit. ..."`
+### Issuing rules (`POST /api/v1/issues`, librarian only)
+- **Only the librarian issues and takes back books**, at the counter. Students can only list their own issues (`GET /api/v1/issues/me`).
+- **One copy per book.** A student who still has a book can't be issued the same book again until it is returned. → **409** `"Asha already has '<title>'. Take it back before issuing it again."`
+- **Blocked accounts** can't be issued books → **409**. Librarian accounts can't be issued books → **400**.
+- **Fine limit.** If the student's total fine is **more than ₹500**, nothing can be issued to them. → **409** `"Asha cannot borrow books: the unpaid fine is ₹620, which is more than the ₹500 limit. ..."`
   - The total is unpaid fines on returned books **plus** the fine still growing on overdue books that haven't been returned.
   - Exactly ₹500 is still allowed.
   - The limit is set by `library.fine.max-unpaid` in `application.properties`.

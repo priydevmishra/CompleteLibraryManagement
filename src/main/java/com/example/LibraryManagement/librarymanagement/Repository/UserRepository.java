@@ -19,6 +19,15 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> getUserByEmail(String email);
     Page<User> findByNameContainingIgnoreCase(String name, Pageable pageable);
 
+    // Students page / "Issue a book" picker: match the name or email, or (when digits are typed) the mobile number.
+    @Query("""
+            SELECT u FROM User u
+            WHERE LOWER(u.name) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR LOWER(u.email) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR (:digits IS NOT NULL AND u.mobileNumber LIKE CONCAT('%', :digits, '%'))
+            """)
+    Page<User> search(@Param("q") String q, @Param("digits") String digits, Pageable pageable);
+
     Optional<User> findByEmailIgnoreCase(String email);
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByMobileNumber(String mobileNumber);

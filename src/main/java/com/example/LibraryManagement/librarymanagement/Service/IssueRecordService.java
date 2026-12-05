@@ -11,6 +11,7 @@ import com.example.LibraryManagement.librarymanagement.Entity.User;
 import com.example.LibraryManagement.librarymanagement.Repository.BookRepository;
 import com.example.LibraryManagement.librarymanagement.Repository.IssueRecordRepository;
 import com.example.LibraryManagement.librarymanagement.Repository.UserRepository;
+import com.example.LibraryManagement.librarymanagement.exception.BadRequestException;
 import com.example.LibraryManagement.librarymanagement.exception.ConflictException;
 import com.example.LibraryManagement.librarymanagement.exception.ResourceNotFoundException;
 import com.example.LibraryManagement.librarymanagement.util.Paging;
@@ -22,8 +23,6 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -99,27 +98,34 @@ public class IssueRecordService {
             "issueRecordById",
             "bookById", "similarBooks"
     }, allEntries = true)
-    public MessageResponse issueTheBook(Long bookId) {
+    public MessageResponse issueTheBook(UUID userId, Long bookId) {
+
+        // Only the librarian calls this (POST /api/v1/issues is admin-only), handing the book over at the counter.
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student", "id", userId.toString()));
+
+        if (user.getRoles() != null && user.getRoles().contains("ROLE_ADMIN")) {
+            throw new BadRequestException("Books can only be issued to students.");
+        }
+        if (user.isLocked()) {
+            throw new ConflictException(user.getName() + "'s account is blocked. Unblock it before issuing a book.");
+        }
 
         // row lock: concurrent issues of the same book are processed one after another
         Book book = bookRepository.findByIdForUpdate(bookId)
                 .orElseThrow(() -> new ResourceNotFoundException("Book", "ID", bookId.toString()));
 
         if (!Boolean.TRUE.equals(book.getAvailable()) || book.getQuantity() <= 0) {
-            throw new ConflictException("Book is not available");
+            throw new ConflictException("No copy of '" + book.getTitle() + "' is available right now.");
         }
 
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepository.getUserByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "Email", email));
-
-        // Only one copy of the same book per user. Safe against double-clicks: the book row is locked above.
+        // Only one copy of the same book per student. Safe against double-clicks: the book row is locked above.
         if (issueRecordRepository.existsByUser_IdAndBook_IdAndIsReturnFalse(user.getId(), book.getId())) {
-            throw new ConflictException("You already have '" + book.getTitle()
-                    + "'. Return it before borrowing it again.");
+            throw new ConflictException(user.getName() + " already has '" + book.getTitle()
+                    + "'. Take it back before issuing it again.");
         }
 
-        // Fine above the limit (₹500 by default) -> pay at the counter first.
+        // Fine above the limit (₹500 by default) -> collect it at the counter first.
         fineService.checkCanBorrow(user);
 
         IssueRecord record = new IssueRecord();
@@ -227,14 +233,7 @@ public class IssueRecordService {
         IssueRecord record = issueRecordRepository.findByIdForUpdate(issueRecordId)
                 .orElseThrow(() -> new ResourceNotFoundException("IssueRecord", "id", issueRecordId.toString()));
 
-        // Only the borrower or an admin may return a book.
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-        boolean isOwner = record.getUser().getEmail().equals(auth.getName());
-        if (!isAdmin && !isOwner) {
-            throw new AccessDeniedException("You can only return books issued to you.");
-        }
-
+        // Only the librarian calls this (admin-only endpoint), once the book is physically back at the counter.
         if (Boolean.TRUE.equals(record.getIsReturn())) {
             throw new ConflictException("Book is already returned");
         }

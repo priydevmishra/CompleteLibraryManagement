@@ -18,7 +18,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     /**
      * One query behind GET /api/v1/books. Every filter is optional (null = ignore it):
-     *   q          - part of the title or author name (case-insensitive)
+     *   q          - part of the title, author name or ISBN (case-insensitive)
      *   categoryId - only books of this category
      *   author     - exact author name (case-insensitive)
      *   available  - true = can be issued now, false = not available
@@ -27,7 +27,8 @@ public interface BookRepository extends JpaRepository<Book, Long> {
             SELECT b FROM Book b
             WHERE (:q IS NULL
                    OR LOWER(b.title) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(b.authorName) LIKE LOWER(CONCAT('%', :q, '%')))
+                   OR LOWER(b.authorName) LIKE LOWER(CONCAT('%', :q, '%'))
+                   OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :q, '%')))
               AND (:categoryId IS NULL OR b.category.id = :categoryId)
               AND (:author IS NULL OR LOWER(b.authorName) = LOWER(:author))
               AND (:available IS NULL OR b.available = :available)

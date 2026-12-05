@@ -8,7 +8,7 @@ A 15-minute revision sheet for interviews. Read it top to bottom the night befor
 ## 1. Elevator pitch (30 seconds)
 
 > "I built the backend of a library management system for small libraries, in Spring Boot. The librarian onboards
-> students after verifying their mobile number with an OTP. Students borrow and return books, and fines are
+> students after verifying their mobile number with an OTP and issues and takes back books at the counter, and fines are
 > calculated automatically and collected in cash with an audit trail. It uses JWT security with a Redis
 > blacklist for logout, MySQL with row-level locking so two people can't take the last copy, Redis caching,
 > and AWS: S3 for images, and SQS with SES for emails sent asynchronously after the transaction commits.
@@ -80,7 +80,7 @@ The frontend can be bypassed with Postman. `PasswordChangeRequiredFilter` runs a
 **every** API except "who am I", "change password" and "logout" until the flag is cleared. The frontend reacts
 to `mustChangePassword` in the login response and to the `PASSWORD_CHANGE_REQUIRED` error code.
 
-### c) Two students click "Borrow" on the last copy at the same time. What happens?
+### c) Two librarians issue the last copy at the same time. What happens?
 `findByIdForUpdate` runs `SELECT … FOR UPDATE` on the book row. The second transaction **waits** until the first
 commits, then sees `quantity = 0` → 409. I chose **pessimistic** over optimistic locking because conflicts are
 expected, and waiting a few ms is better than failing and retrying.

@@ -96,7 +96,7 @@ Main services:
 
 ## 3. Request lifecycle
 
-What happens for `POST /api/v1/issues {"bookId": 7}`:
+What happens when the librarian sends `POST /api/v1/issues {"userId": "…", "bookId": 7}`:
 
 ```mermaid
 sequenceDiagram
@@ -116,8 +116,9 @@ sequenceDiagram
     J->>P: SecurityContext populated
     P->>P: mustChangePassword? → 403 unless allowed URL
     P->>A: continue
-    A->>Ctl: authenticated (any role)
-    Ctl->>S: issueTheBook(7)
+    A->>Ctl: @PreAuthorize hasRole('ADMIN') (a student gets 403 here)
+    Ctl->>S: issueTheBook(userId, 7)
+    S->>DB: load the student (not blocked, not a librarian)
     S->>DB: SELECT book FOR UPDATE (row lock)
     S->>S: availability, duplicate-copy and fine-limit checks
     S->>DB: INSERT issue_record, UPDATE book
@@ -155,7 +156,8 @@ handler in `SecurityConfig`.
    - everything else requires login.
 2. **Method rules:** `@PreAuthorize("hasRole('ADMIN')")` on admin endpoints, enabled by `@EnableMethodSecurity`.
    Without that annotation, `@PreAuthorize` is silently ignored. That was a real bug found during review.
-3. **Ownership checks in services.** Example: only the borrower or an admin may return an issue record.
+3. **Ownership checks in services.** Example: `/api/v1/issues/me` reads the email from the JWT, so a student only
+   ever sees their own records. Issuing and returning are admin-only: a student can't issue or return a book.
 
 Roles are stored in the `user_roles` table. An admin has both `ROLE_ADMIN` and `ROLE_USER`.
 
@@ -383,8 +385,8 @@ flowchart LR
 
 | Problem | Example | Solution |
 |---|---|---|
-| Two students take the last copy at the same time | quantity goes to -1 | `BookRepository.findByIdForUpdate` → `SELECT … FOR UPDATE`. Concurrent issues of one book run one after another |
-| Double-click on "Borrow" | the same student gets two copies | Same book row lock, plus the check `existsByUser_IdAndBook_IdAndIsReturnFalse` |
+| Two librarians issue the last copy at the same time | quantity goes to -1 | `BookRepository.findByIdForUpdate` → `SELECT … FOR UPDATE`. Concurrent issues of one book run one after another |
+| Double-click on "Issue book" | the same student gets two copies | Same book row lock, plus the check `existsByUser_IdAndBook_IdAndIsReturnFalse` |
 | Two admins return or collect the same record | double stock increment, fine collected twice | `IssueRecordRepository.findByIdForUpdate` and `findUnpaidFinesForUpdate` |
 | Two admins collect the same student's membership | months recorded twice | `UserRepository.findByIdForUpdate` locks the student row, and the unique `(user_id, period_start)` key is the safety net |
 | Two reset requests use the same code | password changed twice | The Redis `DELETE` of `PWD_RESET:<userId>` is the claim |
@@ -430,7 +432,7 @@ Every error, whether it comes from a controller, a service or the security layer
   "timestamp": "2026-12-03T10:15:30",
   "status": 409,
   "error": "Conflict",
-  "message": "You already have 'Clean Code'. Return it before borrowing it again.",
+  "message": "Asha already has 'Clean Code'. Take it back before issuing it again.",
   "path": "/api/v1/issues"
 }
 ```

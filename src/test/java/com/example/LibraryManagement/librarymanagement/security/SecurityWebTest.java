@@ -18,7 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -253,13 +252,21 @@ class SecurityWebTest {
                     .andExpect(jsonPath("$.canBorrow").value(false));
         }
 
+        // Books are issued and taken back only by the librarian, at the counter.
         @Test
-        void blockedBorrowGives409WithReason() throws Exception {
-            when(issueRecordService.issueTheBook(12L)).thenThrow(new ConflictException(
-                    "You cannot borrow books: your fine is ₹620, which is more than the ₹500 limit."));
+        void cannotIssueBooks() throws Exception {
             mvc.perform(post("/api/v1/issues").contentType(MediaType.APPLICATION_JSON).content("{\"bookId\":12}"))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("₹500 limit")));
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/issues").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"userId\":\"" + USER_5 + "\",\"bookId\":12}"))
+                    .andExpect(status().isForbidden());
+            verifyNoInteractions(issueRecordService);
+        }
+
+        @Test
+        void cannotMarkABookReturned() throws Exception {
+            mvc.perform(post("/api/v1/issues/7/return")).andExpect(status().isForbidden());
+            verifyNoInteractions(issueRecordService);
         }
 
         @Test
@@ -305,21 +312,6 @@ class SecurityWebTest {
         }
 
         @Test
-        void issuingWithoutBookIdIs400() throws Exception {
-            mvc.perform(post("/api/v1/issues").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                    .andExpect(status().isBadRequest());
-            verifyNoInteractions(issueRecordService);
-        }
-
-        @Test
-        void issuingWithBookIdIs201() throws Exception {
-            when(issueRecordService.issueTheBook(12L)).thenReturn(new MessageResponse("ok", 200, null, true));
-            mvc.perform(post("/api/v1/issues").contentType(MediaType.APPLICATION_JSON).content("{\"bookId\":12}"))
-                    .andExpect(status().isCreated());
-            verify(issueRecordService).issueTheBook(12L);
-        }
-
-        @Test
         void changePasswordReturnsJsonNotPlainText() throws Exception {
             mvc.perform(put("/api/v1/users/me/password").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"oldPassword\":\"a\",\"newPassword\":\"b\"}"))
@@ -350,20 +342,48 @@ class SecurityWebTest {
                     .andExpect(jsonPath("$.email").value("student@test.local"));
         }
 
-        @Test
-        void returningSomeoneElsesBookGives403WithMessage() throws Exception {
-            when(issueRecordService.returnTheBook(7L))
-                    .thenThrow(new AccessDeniedException("You can only return books issued to you."));
-            mvc.perform(post("/api/v1/issues/7/return"))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.message").value("You can only return books issued to you."));
-        }
     }
 
     // ------------------------------------------------------------------
     @Nested
     @WithMockUser(username = "admin@test.local", roles = {"ADMIN", "USER"})
     class AdminUser {
+
+        @Test
+        void issuesABookToAStudent() throws Exception {
+            when(issueRecordService.issueTheBook(USER_5, 12L)).thenReturn(new MessageResponse("ok", 200, null, true));
+            mvc.perform(post("/api/v1/issues").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"userId\":\"" + USER_5 + "\",\"bookId\":12}"))
+                    .andExpect(status().isCreated());
+            verify(issueRecordService).issueTheBook(USER_5, 12L);
+        }
+
+        @Test
+        void issuingNeedsBothStudentAndBook() throws Exception {
+            mvc.perform(post("/api/v1/issues").contentType(MediaType.APPLICATION_JSON).content("{\"bookId\":12}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(post("/api/v1/issues").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"userId\":\"" + USER_5 + "\"}"))
+                    .andExpect(status().isBadRequest());
+            verifyNoInteractions(issueRecordService);
+        }
+
+        @Test
+        void refusedIssueGives409WithReason() throws Exception {
+            when(issueRecordService.issueTheBook(USER_5, 12L)).thenThrow(new ConflictException(
+                    "Asha cannot borrow books: the unpaid fine is ₹620, which is more than the ₹500 limit."));
+            mvc.perform(post("/api/v1/issues").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"userId\":\"" + USER_5 + "\",\"bookId\":12}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("₹500 limit")));
+        }
+
+        @Test
+        void marksABookReturned() throws Exception {
+            when(issueRecordService.returnTheBook(7L)).thenReturn(Map.of("success", true, "fine", 0L));
+            mvc.perform(post("/api/v1/issues/7/return")).andExpect(status().isOk());
+            verify(issueRecordService).returnTheBook(7L);
+        }
 
         @Test
         void canSeePendingFeesAndCorrectAJoiningDate() throws Exception {

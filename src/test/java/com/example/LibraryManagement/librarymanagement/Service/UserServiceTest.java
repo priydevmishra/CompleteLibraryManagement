@@ -77,6 +77,15 @@ class UserServiceTest {
         SecurityContextHolder.clearContext();
     }
 
+    // The librarian can find a student by typing their mobile number the way it is written down.
+    @Test
+    void mobileNumberSearchIgnoresSpacesAndDashes() {
+        assertThat(UserService.mobileDigits("98765 43210")).isEqualTo("9876543210");
+        assertThat(UserService.mobileDigits("+91-98765")).isEqualTo("9198765");
+        assertThat(UserService.mobileDigits("Asha")).isNull();
+        assertThat(UserService.mobileDigits("12")).isNull();   // too short to mean a phone number
+    }
+
     // The bucket is private: the profile must carry a signed avatar link, not the stored plain URL.
     @Test
     void profileCarriesASignedAvatarLink() {

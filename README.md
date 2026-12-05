@@ -1,8 +1,9 @@
 # Library Management System: Backend
 
 A production-style REST backend for **small libraries** (school, college, coaching-centre or community libraries).
-The librarian manages books, categories and students. Students borrow and return books, see their fines, get email
-receipts, in-app due-date reminders and fee reminders by email and SMS.
+The librarian manages books, categories and students, and issues and takes back every book at the counter.
+Students see the books issued to them, their fines and fees, and get email receipts, in-app due-date reminders and
+fee reminders by email and SMS.
 
 Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS, SES)**.
 
@@ -34,6 +35,11 @@ Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS
   temporary password (sent by SMS and shown on screen).
 - **Catalogue.** Create, update and delete books and categories, with cover images stored on S3. Adjust stock
   and see low-stock books.
+- **Issue and return at the counter.** Only the librarian issues a book: find the student by name, email or
+  mobile number, find the book by title, author or ISBN (a barcode scanner works), and confirm. The loan is 14
+  days. When the student hands the book back, the librarian marks it returned and any late fine is calculated.
+- **Rules when issuing:** only **one copy of the same book** per student, no issuing to blocked accounts, and
+  issuing is **refused while the student's outstanding fines are above ₹500**.
 - **Circulation.** See every issue record, filter by status (`active`, `overdue`, `returned`), and send due-date
   reminders (in-app notifications) to one student or to everyone.
 - **Fines.** Students pay ₹5 per late day in **cash at the counter**. The librarian marks a fine as collected,
@@ -49,9 +55,8 @@ Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS
 - **Forgot password:** a reset code is sent by SMS to the student's verified mobile.
 - Browse and search books (by title, author, category or availability), see trending and recent books, and get
   "similar books".
-- Borrow a book (14-day loan) and return it.
-- **Rules:** only **one copy of the same book** at a time, and borrowing is **blocked while outstanding fines are
-  above ₹500**.
+- See the books issued to them, when each is due, and their history. Students **cannot** issue or return
+  books themselves; that happens at the counter.
 - Dashboard, fine summary, membership status, in-app notifications, and profile and avatar editing.
 
 ### Engineering highlights

@@ -85,9 +85,9 @@ public class FineService {
         if (outstanding > maxUnpaidFine) {
             long running = records(user).stream().mapToLong(this::runningFine).sum();
             String hint = running > 0
-                    ? " Please return your overdue book(s) and pay the fine at the library counter."
-                    : " Please pay it at the library counter.";
-            throw new ConflictException("You cannot borrow books: your fine is ₹" + outstanding
+                    ? " Take back the overdue book(s) and collect the fine first."
+                    : " Collect the fine first.";
+            throw new ConflictException(user.getName() + " cannot borrow books: the unpaid fine is ₹" + outstanding
                     + ", which is more than the ₹" + maxUnpaidFine + " limit." + hint);
         }
     }

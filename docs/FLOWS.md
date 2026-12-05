@@ -129,13 +129,15 @@ by the student because it was verified at the counter.
 
 ```mermaid
 flowchart TD
-    A["POST /api/v1/issues {bookId}"] --> B["Lock book row<br/>SELECT … FOR UPDATE"]
+    A["Librarian: POST /api/v1/issues {userId, bookId}<br/>(ADMIN only, student → 403)"] --> S{"student exists,<br/>not blocked,<br/>not a librarian?"}
+    S -- no --> X0["404 / 409 blocked / 400"]
+    S -- yes --> B["Lock book row<br/>SELECT … FOR UPDATE"]
     B --> C{"available and<br/>quantity > 0?"}
-    C -- no --> X1["409 Book is not available"]
+    C -- no --> X1["409 No copy of '…' is available"]
     C -- yes --> D{"student already has<br/>an unreturned copy?"}
-    D -- yes --> X2["409 You already have '…'"]
+    D -- yes --> X2["409 Asha already has '…'"]
     D -- no --> E{"outstanding fine<br/>(unpaid + running) > ₹500?"}
-    E -- yes --> X3["409 your fine is ₹N, more than the ₹500 limit"]
+    E -- yes --> X3["409 the unpaid fine is ₹N, more than the ₹500 limit"]
     E -- no --> F["INSERT issue_record<br/>due = today + 14 days"]
     F --> G["book.quantity − 1<br/>available = quantity > 0<br/>borrowCount + 1"]
     G --> H["COMMIT"]
@@ -151,14 +153,13 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor U as Student or Librarian
+    actor U as Librarian
     participant S as IssueRecordService
     participant DB as MySQL
     participant Q as SQS
 
-    U->>S: POST /issues/{id}/return
+    U->>S: POST /issues/{id}/return (ADMIN only, the book is back at the counter)
     S->>DB: SELECT issue_record FOR UPDATE
-    S->>S: caller is the borrower or an ADMIN? (else 403)
     S->>S: already returned? → 409
     S->>DB: SELECT book FOR UPDATE
     S->>S: lateDays = max(0, today − dueDate)<br/>fine = lateDays × ₹5

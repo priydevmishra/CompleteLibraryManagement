@@ -162,7 +162,7 @@ public class UserService {
         String name = Paging.blankToNull(q);
         Page<User> users = (name == null)
                 ? userRepository.findAll(pageable)
-                : userRepository.findByNameContainingIgnoreCase(name, pageable);
+                : userRepository.search(name, mobileDigits(name), pageable);
         return users.map(user -> toDto(user));
     }
 
@@ -248,6 +248,12 @@ public class UserService {
         user.setAvatar(url);
 
         userRepository.save(user);
+    }
+
+    // "98765 43210" or "+91-98765..." -> "9876543210" so it matches the stored +91XXXXXXXXXX. null if not a number.
+    static String mobileDigits(String q) {
+        String digits = q.replaceAll("[\\s()+-]", "");
+        return digits.matches("\\d{3,}") ? digits : null;
     }
 
     // The avatar is stored as a plain S3 URL; the bucket is private, so hand out a signed link.

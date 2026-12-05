@@ -15,6 +15,7 @@ import com.example.LibraryManagement.librarymanagement.Repository.BookRepository
 import com.example.LibraryManagement.librarymanagement.Repository.IssueRecordRepository;
 import com.example.LibraryManagement.librarymanagement.Repository.UserRepository;
 import com.example.LibraryManagement.librarymanagement.exception.ConflictException;
+import com.example.LibraryManagement.librarymanagement.exception.ResourceNotFoundException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,7 +26,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -86,11 +86,10 @@ class IssueRecordServiceTest {
         @Test
         void issuesBookAndUpdatesStock() {
             Book book = book(10L, 1, true);
-            loggedInAs(student, "ROLE_USER");
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book));
-            when(userRepository.getUserByEmail(student.getEmail())).thenReturn(Optional.of(student));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
 
-            MessageResponse response = service.issueTheBook(10L);
+            MessageResponse response = service.issueTheBook(student.getId(), 10L);
 
             assertThat(response.isSuccess()).isTrue();
             assertThat(book.getQuantity()).isZero();
@@ -103,11 +102,10 @@ class IssueRecordServiceTest {
 
         @Test
         void usesTheRowLockNotAPlainFind() {
-            loggedInAs(student, "ROLE_USER");
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 3, true)));
-            when(userRepository.getUserByEmail(student.getEmail())).thenReturn(Optional.of(student));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
 
-            service.issueTheBook(10L);
+            service.issueTheBook(student.getId(), 10L);
 
             verify(bookRepository).findByIdForUpdate(10L);
             verify(bookRepository, never()).findById(any());
@@ -115,29 +113,27 @@ class IssueRecordServiceTest {
 
         @Test
         void sameBookCannotBeBorrowedTwiceWithoutReturning() {
-            loggedInAs(student, "ROLE_USER");
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 3, true)));
-            when(userRepository.getUserByEmail(student.getEmail())).thenReturn(Optional.of(student));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
             when(issueRecordRepository.existsByUser_IdAndBook_IdAndIsReturnFalse(student.getId(), 10L)).thenReturn(true);
 
-            assertThatThrownBy(() -> service.issueTheBook(10L))
+            assertThatThrownBy(() -> service.issueTheBook(student.getId(), 10L))
                     .isInstanceOf(ConflictException.class)
-                    .hasMessageContaining("Return it before borrowing it again");
+                    .hasMessageContaining("Take it back before issuing it again");
             verify(issueRecordRepository, never()).save(any());
         }
 
         @Test
         void fineAbove500BlocksBorrowing() {
             student.setIssueRecords(Set.of(returnedWithFine(1L, 505, false)));
-            loggedInAs(student, "ROLE_USER");
             Book book = book(10L, 3, true);
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book));
-            when(userRepository.getUserByEmail(student.getEmail())).thenReturn(Optional.of(student));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
 
-            assertThatThrownBy(() -> service.issueTheBook(10L))
+            assertThatThrownBy(() -> service.issueTheBook(student.getId(), 10L))
                     .isInstanceOf(ConflictException.class)
                     .hasMessageContaining("₹505")
-                    .hasMessageContaining("pay it at the library counter");
+                    .hasMessageContaining("Collect the fine first");
             verify(issueRecordRepository, never()).save(any());
             assertThat(book.getQuantity()).isEqualTo(3);
         }
@@ -149,24 +145,68 @@ class IssueRecordServiceTest {
             overdue.setIsReturn(false);
             overdue.setDueDate(LocalDate.now().minusDays(101));     // 101 days x ₹5 = ₹505
             student.setIssueRecords(Set.of(overdue));
-            loggedInAs(student, "ROLE_USER");
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 3, true)));
-            when(userRepository.getUserByEmail(student.getEmail())).thenReturn(Optional.of(student));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
 
-            assertThatThrownBy(() -> service.issueTheBook(10L))
+            assertThatThrownBy(() -> service.issueTheBook(student.getId(), 10L))
                     .isInstanceOf(ConflictException.class)
-                    .hasMessageContaining("return your overdue book");
+                    .hasMessageContaining("Take back the overdue book");
         }
 
         @Test
         void fineOfExactly500OrPaidFinesStillAllowBorrowing() {
             student.setIssueRecords(Set.of(returnedWithFine(1L, 500, false), returnedWithFine(2L, 900, true)));
-            loggedInAs(student, "ROLE_USER");
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 3, true)));
-            when(userRepository.getUserByEmail(student.getEmail())).thenReturn(Optional.of(student));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
 
-            assertThat(service.issueTheBook(10L).isSuccess()).isTrue();
+            assertThat(service.issueTheBook(student.getId(), 10L).isSuccess()).isTrue();
             verify(issueRecordRepository).save(any());
+        }
+
+        @Test
+        void unknownStudentIs404() {
+            UUID nobody = UUID.randomUUID();
+            when(userRepository.findById(nobody)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.issueTheBook(nobody, 10L))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            verifyNoInteractions(bookRepository);
+        }
+
+        @Test
+        void blockedStudentCannotBeIssuedABook() {
+            student.setLocked(true);
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
+
+            assertThatThrownBy(() -> service.issueTheBook(student.getId(), 10L))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("blocked");
+            verifyNoInteractions(bookRepository);
+            verify(issueRecordRepository, never()).save(any());
+        }
+
+        @Test
+        void booksAreIssuedToStudentsNotToLibrarians() {
+            User librarian = user(99L, "admin@test.local");
+            librarian.setRoles(Set.of("ROLE_ADMIN", "ROLE_USER"));
+            when(userRepository.findById(librarian.getId())).thenReturn(Optional.of(librarian));
+
+            assertThatThrownBy(() -> service.issueTheBook(librarian.getId(), 10L))
+                    .isInstanceOf(BadRequestException.class);
+            verifyNoInteractions(bookRepository);
+        }
+
+        @Test
+        void issueDoesNotDependOnWhoIsLoggedIn() {
+            // the librarian is logged in; the record still belongs to the chosen student
+            loggedInAs(user(99L, "admin@test.local"), "ROLE_ADMIN", "ROLE_USER");
+            when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 2, true)));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
+
+            service.issueTheBook(student.getId(), 10L);
+
+            verify(issueRecordRepository).save(argThat(r -> r.getUser() == student));
+            verify(userRepository, never()).getUserByEmail(any());
         }
 
         private IssueRecord returnedWithFine(Long id, long fine, boolean paid) {
@@ -181,21 +221,21 @@ class IssueRecordServiceTest {
 
         @Test
         void outOfStockBookIsRejected() {
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 0, false)));
 
-            assertThatThrownBy(() -> service.issueTheBook(10L))
+            assertThatThrownBy(() -> service.issueTheBook(student.getId(), 10L))
                     .isInstanceOf(ConflictException.class)
-                    .hasMessageContaining("not available");
+                    .hasMessageContaining("No copy of 'Clean Code'");
             verify(issueRecordRepository, never()).save(any());
         }
 
         @Test
         void emailIsSentOnlyAfterCommit() {
-            loggedInAs(student, "ROLE_USER");
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 2, true)));
-            when(userRepository.getUserByEmail(student.getEmail())).thenReturn(Optional.of(student));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
 
-            service.issueTheBook(10L);
+            service.issueTheBook(student.getId(), 10L);
             verifyNoInteractions(sqsClient);           // nothing sent while still in the transaction
 
             commit();
@@ -204,12 +244,11 @@ class IssueRecordServiceTest {
 
         @Test
         void sqsFailureAfterCommitDoesNotBreakTheRequest() {
-            loggedInAs(student, "ROLE_USER");
             when(bookRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(book(10L, 2, true)));
-            when(userRepository.getUserByEmail(student.getEmail())).thenReturn(Optional.of(student));
+            when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
             when(sqsClient.sendMessage(any(SendMessageRequest.class))).thenThrow(new RuntimeException("SQS down"));
 
-            service.issueTheBook(10L);
+            service.issueTheBook(student.getId(), 10L);
 
             assertThatCode(IssueRecordServiceTest.this::commit).doesNotThrowAnyException();
         }
@@ -220,10 +259,9 @@ class IssueRecordServiceTest {
     class Return {
 
         @Test
-        void borrowerCanReturnOnTimeWithNoFine() {
+        void onTimeReturnHasNoFine() {
             Book book = book(10L, 0, false);
             IssueRecord record = record(50L, student, book, LocalDate.now().plusDays(3));
-            loggedInAs(student, "ROLE_USER");
             stubLookups(record, book);
 
             Map<String, Object> result = service.returnTheBook(50L);
@@ -239,7 +277,6 @@ class IssueRecordServiceTest {
         void lateReturnIsFinedPerDay() {
             Book book = book(10L, 0, false);
             IssueRecord record = record(50L, student, book, LocalDate.now().minusDays(3));
-            loggedInAs(student, "ROLE_USER");
             stubLookups(record, book);
 
             service.returnTheBook(50L);
@@ -249,40 +286,10 @@ class IssueRecordServiceTest {
         }
 
         @Test
-        void anotherUserCannotReturnMyBook() {
-            Book book = book(10L, 0, false);
-            IssueRecord record = record(50L, student, book, LocalDate.now().plusDays(3));
-            loggedInAs(otherStudent, "ROLE_USER");
-            when(issueRecordRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(record));
-
-            assertThatThrownBy(() -> service.returnTheBook(50L))
-                    .isInstanceOf(AccessDeniedException.class);
-
-            assertThat(record.getIsReturn()).isFalse();
-            assertThat(book.getQuantity()).isZero();
-            verify(issueRecordRepository, never()).save(any());
-            verify(bookRepository, never()).save(any());
-        }
-
-        @Test
-        void adminCanReturnAnyonesBook() {
-            Book book = book(10L, 0, false);
-            IssueRecord record = record(50L, student, book, LocalDate.now().plusDays(3));
-            User admin = user(99L, "admin@test.local");
-            loggedInAs(admin, "ROLE_ADMIN", "ROLE_USER");
-            stubLookups(record, book);
-
-            service.returnTheBook(50L);
-
-            assertThat(record.getIsReturn()).isTrue();
-        }
-
-        @Test
         void cannotReturnTwice() {
             Book book = book(10L, 0, false);
             IssueRecord record = record(50L, student, book, LocalDate.now().plusDays(3));
             record.setIsReturn(true);
-            loggedInAs(student, "ROLE_USER");
             when(issueRecordRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(record));
 
             assertThatThrownBy(() -> service.returnTheBook(50L))
