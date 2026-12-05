@@ -226,8 +226,8 @@ public class StudentRegistrationService {
     }
 
     private String otpMessage(String otp) {
-        return otp + " is your " + libraryName + " account verification code. Share it only with the librarian"
-                + " creating your account. Valid for " + OTP_VALID.toMinutes() + " minutes.";
+        return "Hi, for your " + libraryName + " registration, please share the number " + otp
+                + " with the librarian within the next " + OTP_VALID.toMinutes() + " mins.";
     }
 
 

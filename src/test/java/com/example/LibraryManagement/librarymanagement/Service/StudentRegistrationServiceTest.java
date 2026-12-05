@@ -87,7 +87,7 @@ class StudentRegistrationServiceTest {
         Map<String, Object> body = service.start(request("98765 43210"));
 
         assertThat(body).containsEntry("mobileNumber", "+91******3210").containsKey("registrationId");
-        verify(sms).sendOrThrow(eq("+919876543210"), contains("verification code"));
+        verify(sms).sendOrThrow(eq("+919876543210"), contains("please share the number"));
         verify(userRepository, never()).save(any());
         assertThat(otpSentTo("+919876543210")).matches("\\d{6}");
     }
