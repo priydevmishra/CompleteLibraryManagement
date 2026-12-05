@@ -3,7 +3,8 @@
 // - turns the backend's error body {status, message, ...} into an ApiError
 // - tells the auth context about expired sessions and the forced password change
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? ''
+// empty in development (Vite proxies /api); a trailing slash in the setting is ignored
+const BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
 const TOKEN_KEY = 'lms.token'
 
 export const tokenStore = {

@@ -58,7 +58,7 @@ Copy `.env.example` to `.env` if you need to change anything:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `VITE_API_URL` | empty | Backend URL for a production build served from another domain. Leave empty in development |
+| `VITE_API_URL` | empty in development, the Render backend in `.env.production` | Backend URL for a production build served from another domain. Leave empty in development (Vite proxies `/api`) |
 | `VITE_LIBRARY_NAME` | `City Library` | Name in the sidebar, login page and tab title. Use the same value as the backend's `LIBRARY_NAME` |
 
 ### Build
@@ -76,7 +76,9 @@ npm run lint      # oxlint
 ### Deploy on Vercel
 
 1. Import the repository in Vercel (framework preset *Vite*; build command `npm run build`, output `dist`).
-2. Set `VITE_API_URL` to the backend URL, e.g. `https://library-backend.onrender.com` (no trailing slash).
+2. Nothing to set: `.env.production` already points production builds at the backend on Render
+   (`https://completelibrarymanagement.onrender.com`). To use another backend, change that file or set
+   `VITE_API_URL` in the Vercel project settings (that wins over the file).
 3. Deploy, then add the Vercel URL to the backend's `CORS_ALLOWED_ORIGINS`.
 
 `vercel.json` rewrites every path to `index.html`, so deep links such as `/admin/students` survive a reload.

@@ -27,3 +27,5 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# public backend URL for production builds (no secrets in it)
+!.env.production
