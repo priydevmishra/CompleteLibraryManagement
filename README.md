@@ -71,7 +71,15 @@ npm run lint      # oxlint
 
 `dist/` is a static site. Serve it from any web server with a fallback to `index.html`
 (it uses client-side routing), and either put it behind the same domain as the API or set
-`VITE_API_URL` and add the domain to the backend's CORS list.
+`VITE_API_URL` and add the domain to the backend's `CORS_ALLOWED_ORIGINS`.
+
+### Deploy on Vercel
+
+1. Import the repository in Vercel (framework preset *Vite*; build command `npm run build`, output `dist`).
+2. Set `VITE_API_URL` to the backend URL, e.g. `https://library-backend.onrender.com` (no trailing slash).
+3. Deploy, then add the Vercel URL to the backend's `CORS_ALLOWED_ORIGINS`.
+
+`vercel.json` rewrites every path to `index.html`, so deep links such as `/admin/students` survive a reload.
 
 ## Project structure
 
