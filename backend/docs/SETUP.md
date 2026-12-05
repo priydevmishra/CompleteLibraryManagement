@@ -115,7 +115,7 @@ out).
 ./mvnw test
 ```
 
-No MySQL, Redis or AWS is needed. Expect 303 tests: all pass and 1 is skipped (the full-context smoke test).
+No MySQL, Redis or AWS is needed. Expect 304 tests: all pass and 1 is skipped (the full-context smoke test).
 
 ## 8. Production checklist
 

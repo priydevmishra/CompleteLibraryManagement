@@ -76,6 +76,16 @@ class SecurityWebTest {
         }
 
         @Test
+        void preflightFromTheVercelFrontendIsAllowedByDefault() throws Exception {
+            mvc.perform(options("/api/v1/auth/login")
+                            .header("Origin", "https://completelibrarymanagement.vercel.app")
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "content-type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", "https://completelibrarymanagement.vercel.app"));
+        }
+
+        @Test
         void preflightFromOtherOriginIsRejected() throws Exception {
             mvc.perform(options("/api/v1/issues")
                             .header("Origin", "https://evil.example")
