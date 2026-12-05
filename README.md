@@ -8,7 +8,6 @@ fee reminders by email and SMS.
 Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS, SES)**.
 
 > **New here?** Read this page first, then [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-> **Revising for an interview?** Go straight to [docs/PLACEMENT_NOTES.md](docs/PLACEMENT_NOTES.md).
 
 ---
 
@@ -69,11 +68,12 @@ Built with **Spring Boot 3, Spring Security (JWT), MySQL, Redis and AWS (S3, SQS
 | Race conditions | Pessimistic row locks (`SELECT … FOR UPDATE`) when issuing, returning and collecting fines |
 | Slow work off the request path | Emails go through **SQS**. Background workers send them with **SES** |
 | No ghost emails | Events are published to SQS only **after the DB transaction commits** |
-| Caching | Spring Cache on **Redis** (5-minute TTL) for books, categories and notifications |
+| Caching | Spring Cache on **Redis** (5-minute TTL) for books, categories, users, issue records and notifications |
 | OTP storage | Redis with a TTL, attempt limits, resend cooldown and constant-time comparison |
 | IDs | User IDs are **UUIDs** (not guessable). Catalogue IDs are numeric |
 | Errors | One JSON error shape everywhere: `{timestamp, status, error, message, path}` |
 | SMS | Onboarding OTP, temporary password, password-reset OTP and fee reminders sent through **SMSGate** (an Android phone acting as an SMS gateway) |
+| Private images | The S3 bucket blocks public access. API responses carry **pre-signed links** that expire after 12 hours |
 
 ---
 
@@ -136,7 +136,7 @@ mysql -u root -p -e "CREATE DATABASE librarymanagement;"
 docker run -d --name redis -p 6379:6379 redis:7
 
 # 3. Add your secrets
-cp local-secrets.example.properties local-secrets.properties
+cp .env.example .env
 #    then fill in at least: DB_PASSWORD, JWT_SECRET (32+ chars),
 #    BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD
 
@@ -156,7 +156,7 @@ The step-by-step guide, including AWS, SMS and troubleshooting, is in [docs/SETU
 ## Configuration
 
 Secrets are **never** stored in `application.properties`. They come from environment variables, or locally from
-the git-ignored `local-secrets.properties` (see `local-secrets.example.properties`).
+the git-ignored `.env` file in the project root (copy `.env.example`). Environment variables win over `.env`.
 
 | Variable | Required | Purpose |
 |---|---|---|
@@ -171,6 +171,7 @@ the git-ignored `local-secrets.properties` (see `local-secrets.example.propertie
 | `LIBRARY_NAME` | no (`City Library`) | Name used in emails and SMS |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_MOBILE` | first run | First librarian account |
 | `SMSGATE_USERNAME`, `SMSGATE_PASSWORD` | for SMS | Credentials from the SMSGate app (onboarding, password reset, dues) |
+| `SMSGATE_URL` | no | SMSGate API address; the default is the SMSGate cloud server |
 | `SMSGATE_SIM_NUMBER` | no (`1`) | Which SIM of the gateway phone sends the SMS: `1` = SIM 1, `2` = SIM 2 |
 | `LIBRARY_MONTHLY_FEE` | no (`0` = off) | Monthly membership fee in ₹ |
 
@@ -178,7 +179,7 @@ Business rules are plain properties, so a library can tune them without changing
 
 ```properties
 library.late.finePerDay=5          # ₹ per late day
-library.fine.max-unpaid=500        # borrowing blocked above this
+library.fine.max-unpaid=500        # no book is issued to a student whose fines are above this
 issueRecord.book.returnedDays=14   # loan period
 library.reminders.cron=0 0 9 * * * # daily due-date reminders
 library.reminders.zone=Asia/Kolkata
@@ -197,15 +198,15 @@ src/main/java/com/example/LibraryManagement/librarymanagement/
 ├── Controller/     REST endpoints (thin: validate input, call a service, shape the response)
 ├── Service/        Business logic and transactions (issue/return, fines, registration, SMS, email, S3, ...)
 ├── Repository/     Spring Data JPA interfaces (+ custom JPQL and locking queries)
-├── Entity/         JPA entities: User, Book, Category, IssueRecord, Notification
+├── Entity/         JPA entities: User, Book, Category, IssueRecord, MembershipPayment, Notification
 ├── DTO/            Request/response objects (RequestDTO/, ResponseDTO/)
 ├── JWT/            JWTAuthenticationFilter, PasswordChangeRequiredFilter
 ├── config/         Security, Redis, AWS, CORS, SMSGate, bootstrap admin
 ├── worker/         SQS consumer that sends issue/return emails through SES
 ├── exception/      Custom exceptions + GlobalExceptionHandler (one JSON error format)
-└── util/           PasswordPolicy, MobileNumber, TemporaryPassword, OtpCode, Paging
-src/test/java/...   Unit, web-slice and repository tests (261 tests)
-docs/               Architecture, flows, API, setup, roadmap, placement notes
+└── util/           PasswordPolicy, MobileNumber, LoginId, TemporaryPassword, OtpCode, Paging
+src/test/java/...   Unit, web-slice and repository tests (297 tests)
+docs/               Architecture, flows, API, setup, roadmap
 ```
 
 ---
@@ -231,8 +232,6 @@ One full-context integration test is skipped by default because it needs real in
 | [docs/API.md](docs/API.md) | find an endpoint, its role, request and response |
 | [docs/SETUP.md](docs/SETUP.md) | run it locally or on a server, and configure AWS and SMS |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | know what is done, what is missing and what to build next |
-| [docs/PLACEMENT_NOTES.md](docs/PLACEMENT_NOTES.md) | revise the project quickly before an interview |
-| [docs/API_MIGRATION.md](docs/API_MIGRATION.md) | update an older frontend to the `/api/v1` URLs |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | contribute code |
 | [SECURITY.md](SECURITY.md) | report a vulnerability |
 
@@ -242,8 +241,8 @@ One full-context integration test is skipped by default because it needs real in
 
 The backend features are complete and tested. Before calling it "production" you still need to finish the
 hardening items: database migrations, CI, Docker and a few others. The full list is in
-[docs/ROADMAP.md](docs/ROADMAP.md). The frontend lives in a separate repository and still needs to adopt the
-`/api/v1` URLs and the new onboarding flow (see [docs/API_MIGRATION.md](docs/API_MIGRATION.md)).
+[docs/ROADMAP.md](docs/ROADMAP.md). The React frontend lives in a separate repository and already uses the
+`/api/v1` API, including onboarding, counter issuing and fee collection.
 
 ## License
 

@@ -12,6 +12,8 @@ Base URL: `http://localhost:8080`. Live, try-it-out docs: **Swagger UI** at `/sw
   They return Spring's page JSON: `{content: [...], totalElements, totalPages, number, size, ...}`.
 - **Multipart endpoints** take a JSON part (`book`, `category` or `data`) plus an optional image part. Images
   must be image types, max 10 MB.
+- **Image links** (`bookCoverPhoto`, `avatar`, `categoryPhoto`) are pre-signed S3 links that work for 12 hours
+  (`AWS_S3_SIGNED_URL_DURATION`). The bucket stays private, so don't store these links; fetch the object again.
 - Errors always look like `{timestamp, status, error, message, path}` (see
   [ARCHITECTURE.md §12](ARCHITECTURE.md#12-error-handling)).
 - While `mustChangePassword` is true, every endpoint except `GET /users/me`, `PUT /users/me/password` and
@@ -25,7 +27,6 @@ Base URL: `http://localhost:8080`. Live, try-it-out docs: **Swagger UI** at `/sw
 |---|---|---|---|---|
 | POST | `/login` | 🌐 | `{login, password}` | `login` is an email or a mobile number (`9876543210`, `+91 98765 43210`, `09876543210` all work). The old `{email, password}` body still works. `200 {jwtToken, email, roles, mustChangePassword, message}` · `401` bad credentials (the same message for an unknown email or number) · `403` blocked |
 | POST | `/logout` | 👤 | none | `200 {success, message}`. The token is blacklisted until it expires |
-
 | POST | `/password/forgot` | 🌐 | `{login}` (email or mobile number; `{email}` still works) | `202 {success, message, expiresInSeconds: 600, resendAfterSeconds: 30}`. The same answer for unknown, blocked or no-mobile accounts (nothing is sent to them) · `400` nothing entered |
 | POST | `/password/reset` | 🌐 | `{login, otp, newPassword}` (the same email or number used for `/forgot`) | `200 {success, message}` · `400` wrong or expired code, or weak password (the code stays usable) · `429` 5 wrong codes (the reset is cancelled) |
 
@@ -67,7 +68,7 @@ valid until they expire.
 | PUT | `/me/password` | 👤 | `{oldPassword, newPassword}` | `200` · `400` wrong old password or weak new one. Clears `mustChangePassword` |
 | GET | `/me/dashboard` | 👤 | none | `{totalBooks, booksOverdue, totalFine, totalReturnedBooks}` |
 | GET | `/me/fine` | 👤 | none | `{fine, unpaidFine, runningFine, limit, canBorrow, items: [...]}` |
-| GET | `` | 🛡️ | `q`, paging | page of `UserDTO` |
+| GET | `` | 🛡️ | `q` (name or email contains, or digits of the mobile number: `98765 43210` works), paging | page of `UserDTO` |
 | GET | `/{id}` | 🛡️ | UUID | `UserDTO` |
 | GET | `/{id}/fines` | 🛡️ | UUID | same shape as `/me/fine` |
 | POST | `/{id}/fines/collect` | 🛡️ | none | `{amountCollected, recordsCleared, collectedBy, ...}` · `409` nothing collectable (for example, the book is still out) |
@@ -89,7 +90,7 @@ valid until they expire.
 
 | Method | Path | Role | Body / params | Response |
 |---|---|---|---|---|
-| GET | `` | 👤 | `q` (title or author contains), `categoryId`, `author`, `available`, paging | page of `BookDTO` |
+| GET | `` | 👤 | `q` (title, author or ISBN contains), `categoryId`, `author`, `available`, paging | page of `BookDTO` |
 | GET | `/{id}` | 👤 | none | `BookDTO {id, title, authorName, isbn, quantity, available, bookCoverPhoto, categoryId, category}` |
 | GET | `/{id}/similar` | 👤 | none | `BookDTO[]` (same author or same category) |
 | GET | `/count` | 👤 | none | `{...}` with the total number of books |
@@ -166,7 +167,7 @@ This sends a **real SMS** through SMSGate. Use it to check the gateway phone bef
 ```bash
 # login
 TOKEN=$(curl -s localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"librarian@example.com","password":"<password>"}' | jq -r .jwtToken)
+  -d '{"login":"librarian@example.com","password":"<password>"}' | jq -r .jwtToken)
 
 # create a book
 curl -X POST localhost:8080/api/v1/books -H "Authorization: Bearer $TOKEN" \
@@ -177,4 +178,7 @@ curl -X POST localhost:8080/api/v1/books -H "Authorization: Bearer $TOKEN" \
 curl -X POST localhost:8080/api/v1/users/registrations -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Asha","email":"asha@example.com","mobileNumber":"9876543210"}'
+
+# issue book 1 to a student at the counter (userId from GET /api/v1/users?q=9876543210)
+curl -X POST localhost:8080/api/v1/issues -H "Authorization: Bearer $TOKEN"   -H 'Content-Type: application/json'   -d '{"userId":"<student uuid>","bookId":1}'
 ```

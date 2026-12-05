@@ -32,9 +32,20 @@ build/
 ### VS Code ###
 .vscode/
 
-### Local secrets ###
+### Local secrets (copy .env.example to .env) ###
 local-secrets.properties
 .env
+.env.*
+!.env.example
 
 # local database backups (contain personal data and password hashes)
 db-backups/
+
+### Logs and OS files ###
+*.log
+.DS_Store
+Thumbs.db
+
+### Personal notes, kept on this PC only ###
+docs/PLACEMENT_NOTES.md
+docs/API_MIGRATION.md

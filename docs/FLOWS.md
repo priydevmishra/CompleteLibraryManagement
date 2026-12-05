@@ -184,7 +184,7 @@ sequenceDiagram
     participant F as FineService
     participant DB as MySQL
 
-    St->>L: "I can't borrow, it says pay the fine"
+    L->>L: "Issue a book" is refused: fine above the ₹500 limit
     L->>API: GET /users/{id}/fines
     API->>F: finesOfUser(id)
     F-->>L: {fine: 620, unpaidFine: 600, runningFine: 20, limit: 500, canBorrow: false, items: [...]}

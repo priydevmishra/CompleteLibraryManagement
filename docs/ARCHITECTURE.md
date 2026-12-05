@@ -419,7 +419,7 @@ and asking the client to retry.
 | A category with books cannot be deleted (409). A book with issue history cannot be deleted (409) | services | |
 
 Why count *running* fines in the limit? Without them, a student could keep an overdue book for months, keep
-borrowing more, and only face the limit at return time.
+getting new books issued, and only face the limit at return time.
 
 ---
 
@@ -473,7 +473,7 @@ If you run **more than one instance**, the daily jobs run on every instance. Add
 | Repository | `@DataJpaTest` on H2 | `SearchQueriesTest`: JPQL search and filter queries |
 | HTTP client | `MockRestServiceServer` | `SmsServiceTest`: auth header, JSON body, error handling |
 
-The suite has about 280 tests and runs in seconds with no external infrastructure.
+The suite has 297 tests and runs in seconds with no external infrastructure.
 
 ---
 

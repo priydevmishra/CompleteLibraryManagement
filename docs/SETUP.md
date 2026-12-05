@@ -35,12 +35,12 @@ Tables are created automatically on the first start (`spring.jpa.hibernate.ddl-a
 ## 3. Secrets
 
 ```bash
-cp local-secrets.example.properties local-secrets.properties
+cp .env.example .env
 ```
 
-`local-secrets.properties` is git-ignored and loaded from the **folder you start the app in** (the project root).
-You can use a `.env` file with the same `NAME=value` lines instead (also git-ignored); if both exist, `.env` wins.
-Fill in at least these:
+`.env` is git-ignored and loaded from the **folder you start the app in** (the project root). Environment
+variables win over it. (An older `local-secrets.properties` with the same `NAME=value` lines is still read, but
+`.env` wins.) Fill in at least these:
 
 | Key | Example / how to get it |
 |---|---|
@@ -109,7 +109,7 @@ out).
 ./mvnw test
 ```
 
-No MySQL, Redis or AWS is needed. Expect about 280 tests: all pass and 1 is skipped (the full-context smoke test).
+No MySQL, Redis or AWS is needed. Expect 297 tests: all pass and 1 is skipped (the full-context smoke test).
 
 ## 8. Production checklist
 
@@ -137,5 +137,6 @@ No MySQL, Redis or AWS is needed. Expect about 280 tests: all pass and 1 is skip
 | `MAIL_FROM is not set` in the log | Set `MAIL_FROM`. Queued emails are kept and sent once it is set |
 | SES `MessageRejected` | The sender or recipient is not verified while SES is in the sandbox |
 | `/api/sms/test` returns `502` | The SMSGate phone is offline or the credentials are wrong |
-| Forgot password says the code was sent, but no SMS arrives | The account has no verified mobile, is blocked, or the email is wrong (the answer is the same on purpose). Also check the SMSGate phone |
+| Forgot password says the code was sent, but no SMS arrives | The account has no verified mobile, is blocked, or the email or number is wrong (the answer is the same on purpose). Also check the SMSGate phone |
+| Images don't show, or S3 answers `403 AccessDenied` | The IAM user lacks `s3:GetObject`, or the stored link points to a bucket that no longer exists |
 | Membership shows `paysMembership: false` | `LIBRARY_MONTHLY_FEE` is not set (0), or the user is an admin |
